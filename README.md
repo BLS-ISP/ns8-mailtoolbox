@@ -165,7 +165,7 @@ runagent -m mail1 python3 -c "import agent; agent.unset_env('POSTFIX_MILTERS')" 
 
 | Path | Description |
 | :--- | :--- |
-| [`./CHANGELOG.md`](./CHANGELOG.md) | Release history (`v1.0.0` through `1.0.8`) in Keep a Changelog format |
+| [`./CHANGELOG.md`](./CHANGELOG.md) | Release history (`v1.0.0` through `1.0.9`) in Keep a Changelog format |
 | [`./PRIVACY.md`](./PRIVACY.md) | Self-hosted data processing, encryption at rest, GDPR privacy scope, and terms |
 | [`./SECURITY.md`](./SECURITY.md) | Rootless security architecture and private vulnerability reporting policy |
 | [`./CONTRIBUTING.md`](./CONTRIBUTING.md) | NS8 coding rules, LF/SPDX/i18n conventions, and pull request checklist |

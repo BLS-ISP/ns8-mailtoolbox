@@ -7,27 +7,57 @@
 # user (zero host root privileges), ensuring bind-mounted `./data` and `./config`
 # state directories remain read-writable across seamless `1.0.x` upgrades.
 
-FROM docker.io/library/python:3.12-slim-bookworm
+FROM docker.io/library/python:3.12-slim-trixie AS builder
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+COPY app/backend/requirements.txt /tmp/requirements.txt
+RUN python3 -m pip install --no-cache-dir --upgrade 'pip>=26.2.0' && \
+    python3 -m venv /opt/venv && \
+    /opt/venv/bin/pip install --no-cache-dir --upgrade 'pip>=26.2.0' && \
+    /opt/venv/bin/pip install --no-cache-dir -r /tmp/requirements.txt && \
+    rm -rf /tmp/requirements.txt \
+           /opt/venv/bin/pip* \
+           /opt/venv/lib/python3.12/site-packages/pip* \
+           /opt/venv/lib/python3.12/site-packages/setuptools* \
+           /opt/venv/lib/python3.12/site-packages/wheel*
+
+FROM docker.io/library/python:3.12-slim-trixie
 
 LABEL org.opencontainers.image.title="NS8 Mail Toolbox App" \
       org.opencontainers.image.description="FastAPI backend, Before-DKIM Milter, ManageSieve engine, and Secretariat Web Portal for NS8 Mail Toolbox" \
       org.opencontainers.image.source="https://github.com/BLS-ISP/ns8-mailtoolbox" \
       org.opencontainers.image.licenses="GPL-3.0-or-later"
 
-ENV PYTHONDONTWRITEBYTECODE=1 \
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    PATH="/opt/venv/bin:${PATH}" \
     PYTHONPATH=/ \
     DATA_DIR=/app/data \
     CONFIG_DIR=/app/config
 
 WORKDIR /
 
-COPY app/backend/requirements.txt /tmp/requirements.txt
-RUN pip install --no-cache-dir -r /tmp/requirements.txt && \
-    rm -f /tmp/requirements.txt && \
+RUN apt-get update && \
+    apt-get dist-upgrade -y && \
+    apt-get autoremove -y --purge && \
+    rm -rf /var/lib/apt/lists/* \
+           /usr/local/bin/pip* \
+           /usr/local/lib/python3.12/ensurepip \
+           /usr/local/lib/python3.12/site-packages/pip* \
+           /usr/local/lib/python3.12/site-packages/setuptools* \
+           /usr/local/lib/python3.12/site-packages/wheel* \
+           /usr/lib/python3*/ensurepip \
+           /usr/lib/python3*/dist-packages/pip* \
+           /usr/lib/python3*/dist-packages/setuptools* \
+           /usr/lib/python3*/dist-packages/wheel* && \
     mkdir -p /app/backend /app/static /app/data /app/config && \
     touch /app/__init__.py
 
+COPY --from=builder /opt/venv /opt/venv
 COPY app/backend /app/backend
 
 # Copy prebuilt Vue secretariat portal (app/frontend/dist) to /app/static if present during build

@@ -7,7 +7,7 @@ Security fixes are published as stable Semantic Versioning releases in the `1.0.
 | Version | Supported |
 | :--- | :--- |
 | `1.0.x` (latest release) | Yes |
-| `< 1.0.8` | Upgrade to latest `1.0.x` |
+| `< 1.0.9` | Upgrade to latest `1.0.x` |
 
 ---
 
@@ -18,6 +18,7 @@ Security fixes are published as stable Semantic Versioning releases in the `1.0.
 - **WireGuard-Scoped Milter:** The Before-DKIM Postfix Milter (`MILTER_TCP_PORT -> :8090`) binds exclusively to `127.0.0.1` (co-located `ns8-mail`) or the node's internal NS8 WireGuard VPN IP (`MILTER_BIND_HOST`) — never `0.0.0.0`.
 - **Encryption at Rest:** External POP3/IMAP connector passwords are encrypted with Fernet (`APP_SECRET_KEY`), and all secret files (`internal.token`, `master.creds`, `toolbox_settings.json`, `discovery_*.env`) are written atomically with `0600` permissions inside `0700` directories.
 - **Link-Scanner-Safe Quarantine Tokens:** `GET /api/quarantine/token/{token}` is strictly read-only and side-effect-free; releasing a message requires an explicit `POST /api/quarantine/action` confirmation.
+- **Hardened Multi-Stage Container & Continuous Trivy Auditing:** `mail-toolbox-app` runs on a multi-stage Debian 13 Trixie (`python:3.12-slim-trixie`) image with `apt-get dist-upgrade`, `pip`/`setuptools`/`wheel` stripped from production, pinned dependencies (`cryptography >= 50.0.0`), CycloneDX SBOM generation, and automated Aquasecurity Trivy OCI image scanning in CI.
 
 ---
 

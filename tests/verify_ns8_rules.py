@@ -480,6 +480,9 @@ def test_systemd_units_pull_missing_and_localhost_binding():
     assert "--min-age" in update_restart_text and "--skip-imapsync" in update_restart_text, (
         "imageroot/update-module.d/20restart must invoke `sync-mailboxes-cache` with `--min-age` and `--skip-imapsync`"
     )
+    assert "podman image exists" in update_restart_text and "|| podman pull" in update_restart_text, (
+        "imageroot/update-module.d/20restart must include idempotent `podman image exists ... || podman pull ...` guard"
+    )
 
 
 def _eval_bool_dict_expr(expr: ast.AST, const_dicts: dict[str, dict[str, Any]]) -> dict[str, Any] | None:
@@ -716,10 +719,25 @@ def test_zero_crlf_line_endings():
 
 
 def test_app_containerfile():
-    """Verify `app/Containerfile` uses Python 3.12, `HEALTHCHECK`, `/app/__init__.py`, ports 8080/8090, and clean prod/dev requirements."""
+    """Verify multi-stage Debian 13 Trixie `app/Containerfile`, `apt-get dist-upgrade`, `pip` removal, `HEALTHCHECK` & `cryptography>=50`."""
     assert APP_CONTAINERFILE.is_file(), "Missing `app/Containerfile`"
     text = APP_CONTAINERFILE.read_text(encoding="utf-8")
-    assert "python:3.12" in text, "app/Containerfile must use python:3.12 base image"
+    assert "FROM docker.io/library/python:3.12-slim-trixie AS builder" in text, (
+        "app/Containerfile must declare builder stage `FROM docker.io/library/python:3.12-slim-trixie AS builder`"
+    )
+    assert re.search(r"^FROM\s+docker\.io/library/python:3\.12-slim-trixie\s*$", text, flags=re.M), (
+        "app/Containerfile must declare runtime stage `FROM docker.io/library/python:3.12-slim-trixie`"
+    )
+    assert "apt-get dist-upgrade -y" in text, (
+        "app/Containerfile runtime stage must run `apt-get dist-upgrade -y` to patch OS CVEs"
+    )
+    assert "COPY --from=builder /opt/venv /opt/venv" in text, (
+        "app/Containerfile must copy isolated `/opt/venv` from builder stage"
+    )
+    for stripped_pkg in ("pip*", "ensurepip", "setuptools*", "wheel*"):
+        assert stripped_pkg in text, (
+            f"app/Containerfile must strip `{stripped_pkg}` so zero packaging CVEs remain in runtime image"
+        )
     assert "/app/__init__.py" in text, "app/Containerfile must create `/app/__init__.py`"
     assert "8080" in text and "8090" in text, (
         "app/Containerfile must expose ports 8080 (web) and 8090 (Phase 2 milter)"
@@ -735,13 +753,18 @@ def test_app_containerfile():
     dev_req = BACKEND_DIR / "requirements-dev.txt"
     assert prod_req.is_file(), "Missing `app/backend/requirements.txt`"
     assert dev_req.is_file(), "Missing `app/backend/requirements-dev.txt`"
+    prod_text = prod_req.read_text(encoding="utf-8")
     prod_lines = [
         ln.strip().lower()
-        for ln in prod_req.read_text(encoding="utf-8").splitlines()
+        for ln in prod_text.splitlines()
         if ln.strip() and not ln.strip().startswith("#")
     ]
     assert not any(ln.startswith("pytest") for ln in prod_lines), (
         "`app/backend/requirements.txt` must NOT include `pytest` in the production container image"
+    )
+    crypto_match = re.search(r"^cryptography==(\d+)\.(\d+)\.(\d+)\s*$", prod_text, flags=re.M)
+    assert crypto_match and int(crypto_match.group(1)) >= 50, (
+        f"`app/backend/requirements.txt` must pin `cryptography>=50.0.0` (CVE-2026-69247), got: {prod_text!r}"
     )
     assert "pytest" in dev_req.read_text(encoding="utf-8").lower(), (
         "`app/backend/requirements-dev.txt` must include `pytest`"
@@ -1615,6 +1638,9 @@ def test_release_artifacts_license_and_ns8_repo_workflow():
     assert "trivy-action" in build_wf_text and "cyclonedx" in build_wf_text, (
         "`.github/workflows/build-images.yml` must run Aquasecurity Trivy CycloneDX SBOM generation"
     )
+    assert re.search(r'scan-type:\s*["\']?image["\']?', build_wf_text) and "mail-toolbox-app:" in build_wf_text, (
+        "`.github/workflows/build-images.yml` must run a live `scan-type: image` Trivy scan on `mail-toolbox-app`"
+    )
 
     destroy_script = ACTIONS_DIR / "destroy-module" / "20destroy"
     assert destroy_script.is_file(), "Missing `imageroot/actions/destroy-module/20destroy`"
@@ -1624,7 +1650,7 @@ def test_release_artifacts_license_and_ns8_repo_workflow():
 
 
 def test_github_release_alignment_and_english_readme():
-    """Verify all 11 English-only .md docs & links, CHANGELOG/package.json 1.0.8 alignment, SPDX headers, metadata & CI workflows."""
+    """Verify all 11 English-only .md docs & links, CHANGELOG/package.json 1.0.9 alignment, SPDX headers, metadata & CI workflows."""
     # 1. Verify all 11 required repository Markdown documentation files exist, are 100% English-only, have valid relative links, and 0 CR bytes
     expected_md_rel_paths = (
         "README.md",
@@ -1719,10 +1745,13 @@ def test_github_release_alignment_and_english_readme():
         )
 
     changelog_text = (ROOT_DIR / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert "## [1.0.8]" in changelog_text, "CHANGELOG.md missing section `## [1.0.8]`"
-    assert "https://github.com/BLS-ISP/ns8-mailtoolbox/releases/tag/1.0.8" in changelog_text, (
-        "CHANGELOG.md missing unprefixed NS8 release tag URL `.../releases/tag/1.0.8`"
-    )
+    for unprefixed_ver in ("1.0.9", "1.0.8"):
+        assert f"## [{unprefixed_ver}]" in changelog_text, (
+            f"CHANGELOG.md missing section `## [{unprefixed_ver}]`"
+        )
+        assert f"https://github.com/BLS-ISP/ns8-mailtoolbox/releases/tag/{unprefixed_ver}" in changelog_text, (
+            f"CHANGELOG.md missing unprefixed NS8 release tag URL `.../releases/tag/{unprefixed_ver}`"
+        )
     for rel_ver in ("1.0.7", "1.0.6", "1.0.5", "1.0.4", "1.0.3", "1.0.2", "1.0.1", "1.0.0"):
         assert f"## [{rel_ver}]" in changelog_text, (
             f"CHANGELOG.md missing section `## [{rel_ver}]`"
@@ -1733,8 +1762,8 @@ def test_github_release_alignment_and_english_readme():
 
     ui_pkg_ver = json.loads((UI_DIR / "package.json").read_text(encoding="utf-8")).get("version")
     portal_pkg_ver = json.loads((FRONTEND_DIR / "package.json").read_text(encoding="utf-8")).get("version")
-    assert ui_pkg_ver == "1.0.8", f"ui/package.json version expected '1.0.8', got {ui_pkg_ver!r}"
-    assert portal_pkg_ver == "1.0.8", f"app/frontend/package.json version expected '1.0.8', got {portal_pkg_ver!r}"
+    assert ui_pkg_ver == "1.0.9", f"ui/package.json version expected '1.0.9', got {ui_pkg_ver!r}"
+    assert portal_pkg_ver == "1.0.9", f"app/frontend/package.json version expected '1.0.9', got {portal_pkg_ver!r}"
 
     # 2. OCI & Software Center metadata alignment across app/Containerfile, build-images.sh & ui/public/metadata.json
     containerfile_text = APP_CONTAINERFILE.read_text(encoding="utf-8")

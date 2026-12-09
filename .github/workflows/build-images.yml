@@ -100,6 +100,124 @@ jobs:
           fi
           sudo chown "${USER}:${USER}" "${GITHUB_OUTPUT}" || true
 
+      - name: Scan OCI image mail-toolbox-app with Aquasecurity Trivy
+        if: github.event_name != 'pull_request'
+        uses: aquasecurity/trivy-action@v0.35.0
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          scan-type: "image"
+          image-ref: "${{ steps.meta.outputs.repobase }}/mail-toolbox-app:${{ steps.meta.outputs.imagetag }}"
+          format: "table"
+          severity: "CRITICAL,HIGH"
+          exit-code: "0"
+
+      - name: Export OCI image mail-toolbox-app Trivy JSON report
+        if: github.event_name != 'pull_request'
+        uses: aquasecurity/trivy-action@v0.35.0
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          scan-type: "image"
+          image-ref: "${{ steps.meta.outputs.repobase }}/mail-toolbox-app:${{ steps.meta.outputs.imagetag }}"
+          format: "json"
+          output: "mail-toolbox-app-trivy.json"
+          exit-code: "0"
+
+      - name: Summarize OCI image mail-toolbox-app CVE posture
+        if: github.event_name != 'pull_request'
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import pathlib
+
+          report_path = pathlib.Path("mail-toolbox-app-trivy.json")
+          if not report_path.is_file():
+              print("Trivy image report not found; skipping summary.")
+              raise SystemExit(0)
+
+          data = json.loads(report_path.read_text(encoding="utf-8"))
+          artifact = data.get("ArtifactName", "mail-toolbox-app")
+          os_meta = (data.get("Metadata") or {}).get("OS") or {}
+          os_label = f"{os_meta.get('Family', 'unknown')} {os_meta.get('Name', '')}".strip()
+
+          counts = {"CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0, "UNKNOWN": 0}
+          fixable_total = 0
+          fixable_by_sev = {"CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0, "UNKNOWN": 0}
+          fixable_items = []
+          unfixable_crit_high = []
+
+          for result in data.get("Results") or []:
+              target = result.get("Target", "unknown")
+              for vuln in result.get("Vulnerabilities") or []:
+                  sev = str(vuln.get("Severity", "UNKNOWN")).upper()
+                  if sev not in counts:
+                      sev = "UNKNOWN"
+                  counts[sev] += 1
+                  fixed_ver = str(vuln.get("FixedVersion") or "").strip()
+                  item = (
+                      sev,
+                      vuln.get("VulnerabilityID", ""),
+                      vuln.get("PkgName", ""),
+                      vuln.get("InstalledVersion", ""),
+                      fixed_ver,
+                      vuln.get("Status", ""),
+                      target,
+                  )
+                  if fixed_ver:
+                      fixable_total += 1
+                      fixable_by_sev[sev] += 1
+                      fixable_items.append(item)
+                  elif sev in ("CRITICAL", "HIGH"):
+                      unfixable_crit_high.append(item)
+
+          total_vulns = sum(counts.values())
+          summary_lines = [
+              f"=== Trivy OCI Image CVE Summary: {artifact} (OS: {os_label}) ===",
+              (
+                  f"Totals -> CRITICAL={counts['CRITICAL']} (Fixable={fixable_by_sev['CRITICAL']}) | "
+                  f"HIGH={counts['HIGH']} (Fixable={fixable_by_sev['HIGH']}) | "
+                  f"MEDIUM={counts['MEDIUM']} | LOW={counts['LOW']} | "
+                  f"UNKNOWN={counts['UNKNOWN']} | TOTAL={total_vulns} | FIXABLE={fixable_total}"
+              ),
+          ]
+          if fixable_items:
+              summary_lines.append("Fixable vulnerabilities:")
+              for sev, vid, pkg, inst, fixv, status, target in fixable_items:
+                  summary_lines.append(f"  - [{sev}] {vid}: {pkg} {inst} -> {fixv} ({target})")
+          else:
+              summary_lines.append("Fixable vulnerabilities: 0")
+
+          if unfixable_crit_high:
+              summary_lines.append(f"Unfixable upstream CRITICAL/HIGH advisories ({len(unfixable_crit_high)}):")
+              for sev, vid, pkg, inst, _, status, target in unfixable_crit_high:
+                  summary_lines.append(f"  - [{sev}] {vid}: {pkg} {inst} (status={status or 'unfixed'}, target={target})")
+          else:
+              summary_lines.append("Unfixable upstream CRITICAL/HIGH advisories: 0")
+
+          print("\n".join(summary_lines))
+
+          step_summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if step_summary:
+              md = [
+                  f"### Trivy OCI Image Scan — `{artifact}` (`{os_label}`)",
+                  "",
+                  "| Severity | Total | Fixable |",
+                  "| :--- | ---: | ---: |",
+                  f"| **CRITICAL** | {counts['CRITICAL']} | {fixable_by_sev['CRITICAL']} |",
+                  f"| **HIGH** | {counts['HIGH']} | {fixable_by_sev['HIGH']} |",
+                  f"| **MEDIUM** | {counts['MEDIUM']} | {fixable_by_sev['MEDIUM']} |",
+                  f"| **LOW** | {counts['LOW']} | {fixable_by_sev['LOW']} |",
+                  f"| **Total** | **{total_vulns}** | **{fixable_total}** |",
+                  "",
+              ]
+              with open(step_summary, "a", encoding="utf-8") as fh:
+                  fh.write("\n".join(md) + "\n")
+          PY
+
       - name: Generate CycloneDX SBOM with Aquasecurity Trivy
         uses: aquasecurity/trivy-action@v0.35.0
         with:
@@ -127,6 +245,14 @@ jobs:
           name: mail-toolbox-sbom-cdx
           path: mail-toolbox-sbom.cdx.json
           if-no-files-found: warn
+
+      - name: Upload OCI image Trivy JSON report artifact
+        if: always() && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: mail-toolbox-app-trivy-report
+          path: mail-toolbox-app-trivy.json
+          if-no-files-found: ignore
 
       - name: Attach CycloneDX SBOM to GitHub Release
         if: github.ref_type == 'tag'

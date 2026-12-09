@@ -6,7 +6,7 @@ This directory contains the container definition (`app/Containerfile`), the Pyth
 
 ## Container Architecture (`app/Containerfile`)
 
-- **Base Image**: `docker.io/library/python:3.12-slim-bookworm` (pinned production dependencies in `app/backend/requirements.txt`; test/lint tooling separated into `app/backend/requirements-dev.txt`; built-in `HEALTHCHECK` against `http://127.0.0.1:8080/api/health`).
+- **Base Image**: Multi-stage `docker.io/library/python:3.12-slim-trixie` (Debian 13 Trixie with `apt-get dist-upgrade`, `/opt/venv` virtual environment stripped of `pip` / `setuptools` / `wheel` / `ensurepip` in the final runtime stage, CVE-remediated pinned production dependencies including `cryptography==51.0.1` in `app/backend/requirements.txt`, test/lint tooling separated into `app/backend/requirements-dev.txt`, and a built-in `HEALTHCHECK` against `http://127.0.0.1:8080/api/health`).
 - **Rootless Execution (`org.nethserver.rootfull=0`)**: Runs inside a rootless Podman user namespace where container UID 0 maps directly to the unprivileged host module user (`mail-toolboxN`), keeping bind-mounted `./data` and `./config` directories read-writable across seamless upgrades without host root privileges.
 - **Exposed Ports**:
   - `8080/tcp` — FastAPI HTTP server serving `/api/*` (Secretariat & Quarantine Portal API), `/api/internal/*` (NS8 Cockpit internal action API), and the static Vue 3 SPA bundle mounted at `/app/static`.

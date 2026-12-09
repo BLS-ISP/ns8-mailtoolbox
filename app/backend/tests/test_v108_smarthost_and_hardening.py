@@ -206,22 +206,29 @@ def test_backend_requirements_split_containerfile_healthcheck_and_spdx_headers()
     prod_reqs = (backend_dir / "requirements.txt").read_text(encoding="utf-8")
     dev_reqs = (backend_dir / "requirements-dev.txt").read_text(encoding="utf-8")
 
-    # 1. Production requirements must be pinned (`==`) and exclude `pytest`
+    # 1. Production requirements must be pinned (`==`), include `cryptography>=50.0.0`, and exclude `pytest`
     prod_pkg_lines = [
         ln.strip() for ln in prod_reqs.splitlines() if ln.strip() and not ln.strip().startswith("#")
     ]
     assert prod_pkg_lines
     assert all("==" in ln for ln in prod_pkg_lines), f"Unpinned prod requirements: {prod_pkg_lines}"
     assert not any(ln.lower().startswith("pytest") for ln in prod_pkg_lines)
+    crypto_line = next(ln for ln in prod_pkg_lines if ln.lower().startswith("cryptography=="))
+    crypto_major = int(crypto_line.split("==", 1)[1].split(".", 1)[0])
+    assert crypto_major >= 50, f"Expected cryptography>=50.0.0 for CVE remediation, got {crypto_line}"
 
     # 2. Dev requirements inherit `-r requirements.txt` and include `pytest`, `httpx`, `jsonschema`, `pyyaml`
     assert "-r requirements.txt" in dev_reqs
     for dev_pkg in ("pytest", "httpx", "jsonschema", "pyyaml"):
         assert dev_pkg in dev_reqs.lower()
 
-    # 3. Containerfile pins `python:3.12-slim-bookworm`, carries SPDX header, and defines `/api/health` HEALTHCHECK
+    # 3. Multi-stage Debian 13 Trixie Containerfile strips pip/setuptools/wheel & defines `/api/health` HEALTHCHECK
     assert "SPDX-License-Identifier: GPL-3.0-or-later" in containerfile
-    assert "FROM docker.io/library/python:3.12-slim-bookworm" in containerfile
+    assert "FROM docker.io/library/python:3.12-slim-trixie AS builder" in containerfile
+    assert "FROM docker.io/library/python:3.12-slim-trixie" in containerfile
+    assert "apt-get dist-upgrade -y" in containerfile
+    assert "/opt/venv" in containerfile and 'PATH="/opt/venv/bin:${PATH}"' in containerfile
+    assert "/usr/local/lib/python3.12/ensurepip" in containerfile
     assert "HEALTHCHECK" in containerfile and "http://127.0.0.1:8080/api/health" in containerfile
 
     # 4. Every `.py` file under `app/backend/` carries `SPDX-License-Identifier: GPL-3.0-or-later`

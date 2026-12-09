@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [1.0.9] - 2026-12-09
+
+### Security
+- **Debian 13 Trixie Multi-Stage Runtime & OS CVE Remediation (`app/Containerfile`):**
+  - Migrated `mail-toolbox-app` from Debian 12 Bookworm (`python:3.12-slim-bookworm`) to a hardened multi-stage **Debian 13 Trixie (`docker.io/library/python:3.12-slim-trixie`)** image running `apt-get dist-upgrade -y` during assembly, remediating fixable Debian OS package advisories and eliminating legacy Bookworm unfixable library CVEs (`zlib1g` `CVE-2023-45853`, `libsqlite3-0` `CVE-2025-7458`).
+- **Zero-`pip` Production Image & Upgraded Python Dependencies (`app/backend/requirements.txt`):**
+  - Isolated wheel/dependency installation into a dedicated `/opt/venv` builder stage and stripped `pip`, `setuptools`, `wheel`, and `ensurepip` from both `/opt/venv` and system Python in the final runtime layer (eliminating `pip` package CVEs in production), while upgrading pinned runtime libraries including `cryptography >= 50.0.0` (remediating `CVE-2026-69247`).
+
+### Added
+- **Live OCI Image Trivy Vulnerability Audit in CI (`.github/workflows/build-images.yml`):**
+  - Added automated Aquasecurity Trivy (`v0.35.0`) OCI container image scanning (`scan-type: "image"`) against `mail-toolbox-app:<tag>` right after Buildah pushes, emitting both a `CRITICAL,HIGH` table report and a machine-parsed JSON posture summary (`CRITICAL` / `HIGH` / `MEDIUM` / `LOW` / `Fixable` counts + GitHub Actions Step Summary table + downloadable JSON artifact) alongside CycloneDX SBOM release attachments.
+- **Explicit Image-Pull Guard on In-Place Upgrades (`imageroot/update-module.d/20restart`):**
+  - Added an idempotent `podman image exists "${MAIL_TOOLBOX_APP_IMAGE}" || podman pull "${MAIL_TOOLBOX_APP_IMAGE}"` verification step in `update-module.d/20restart` so `--pull=missing` systemd restarts always switch cleanly to the upgraded runtime container while preserving existing SQLite WAL databases and `0600` secrets.
+
+---
+
 ## [1.0.8] - 2026-12-09
 
 ### Added
@@ -142,6 +158,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - **External POP3/IMAP Mail Connectors** with Fernet-encrypted credentials at rest, UID/UIDL deduplication, connection testing, manual sync, and failure alert emails.
   - Complete NS8 rootless lifecycle support: online SQLite Restic backups (`module-dump-state`), `restore-module`, `clone-module` (cluster node migration), `update-module.d/20restart`, cluster event handlers (`mail-settings-changed`, `user-domain-changed`), and clean Sieve restoration on `destroy-module`.
 
+[1.0.9]: https://github.com/BLS-ISP/ns8-mailtoolbox/releases/tag/1.0.9
 [1.0.8]: https://github.com/BLS-ISP/ns8-mailtoolbox/releases/tag/1.0.8
 [1.0.7]: https://github.com/BLS-ISP/ns8-mailtoolbox/releases/tag/v1.0.7
 [1.0.6]: https://github.com/BLS-ISP/ns8-mailtoolbox/releases/tag/v1.0.6

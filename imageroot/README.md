@@ -99,7 +99,7 @@ imageroot/
 - **`events/mail-settings-changed/10reload`**: Triggered by `ns8-mail` changes (such as new mailboxes, aliases, or Postfix forwards); re-runs `discover-services` and `sync-mailboxes-cache --skip-imapsync`, restarting `mail-toolbox.service` only if `discovery_mail.env` changed.
 - **`events/smarthost-changed/10reload`**: Triggered whenever the NS8 cluster SMTP Smarthost configuration changes; re-runs `discover-services` to refresh `config/discovery_smarthost.env` atomically (`0600`).
 - **`events/user-domain-changed/10reload`**: Triggered by LDAP/AD account provider updates; refreshes `discovery_ldap.env` and `mailboxes_cache.json`, restarting `mail-toolbox.service` if LDAP endpoint parameters changed.
-- **`update-module.d/20restart`**: Reloads user systemd units, refreshes `discover-services` and `sync-mailboxes-cache --min-age 300 --skip-imapsync`, reschedules `mail-toolbox-sync.timer`, and restarts `mail-toolbox.service` (including Cockpit-only deployments where `PORTAL_HOSTNAME` is empty).
+- **`update-module.d/20restart`**: Verifies local presence of `${MAIL_TOOLBOX_APP_IMAGE}` (`podman image exists` / `podman pull` idempotent guard after NS8 `05pullimages`), reloads user systemd units, refreshes `discover-services` and `sync-mailboxes-cache --min-age 300 --skip-imapsync`, reschedules `mail-toolbox-sync.timer`, and restarts `mail-toolbox.service` (including Cockpit-only deployments where `PORTAL_HOSTNAME` is empty).
 - **`etc/state-include.conf`**: Instructs NS8 Restic backups to include `state/environment`, `state/config/internal.token`, `state/config/toolbox_settings.json`, `state/data/toolbox.sqlite`, and `state/data/toolbox-backup.sqlite`.
 
 ---

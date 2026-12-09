@@ -6,12 +6,17 @@
 #
 
 #
-# Restart NS8 Mail Toolbox services after module update so newly pulled
-# runtime images (from org.nethserver.images) and updated timer schedules
-# take effect cleanly, including Cockpit-only installations.
+# Post-upgrade hook invoked by NS8 update-module after 05pullimages pre-pulls
+# org.nethserver.images and updates MAIL_TOOLBOX_APP_IMAGE in state/environment.
+# Includes an idempotent local image check so mail-toolbox.service (--pull=missing)
+# always launches the upgraded container image while preserving SQLite state.
 #
 
 set -e
+
+if [[ -n "${MAIL_TOOLBOX_APP_IMAGE:-}" ]]; then
+    podman image exists "${MAIL_TOOLBOX_APP_IMAGE}" || podman pull "${MAIL_TOOLBOX_APP_IMAGE}"
+fi
 
 systemctl --user daemon-reload
 
