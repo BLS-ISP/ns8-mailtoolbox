@@ -1,3 +1,5 @@
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Pure-Python asyncio Postfix/Sendmail binary Milter server (Before-DKIM outgoing filter).
 
 Implements Milter wire protocol v2–v6 on TCP 8090 (configurable). Inspects `{auth_authen}`

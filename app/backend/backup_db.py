@@ -1,3 +1,5 @@
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Online SQLite backup CLI helper for Restic module-dump-state.
 
 Usage:

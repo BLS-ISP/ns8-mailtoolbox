@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
 
+#
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
 """Trigger immediate POP3/IMAP connector synchronization via POST /api/internal/connectors/sync."""
 
 from __future__ import annotations

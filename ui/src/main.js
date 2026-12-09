@@ -1,3 +1,7 @@
+//
+// Copyright (C) 2026 BLS-ISP
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
 import Vue from "vue";
 import App from "./App.vue";
 import router from "./router";
@@ -30,14 +34,14 @@ for (const f in Filters) {
 Vue.config.productionTip = false;
 
 import VueI18n from "vue-i18n";
-import { bundledMessages } from "./i18n";
+import { bundledMessages, loadLanguage } from "./i18n";
 
 export const COCKPIT_LANG_STORAGE_KEY = "ns8_mail_toolbox_cockpit_lang";
 
 function getInitialLocale() {
   try {
     const saved = window.localStorage.getItem(COCKPIT_LANG_STORAGE_KEY);
-    if (saved === "en" || saved === "de") {
+    if (saved && /^[a-z]{2}$/.test(saved)) {
       return saved;
     }
   } catch (e) {
@@ -48,7 +52,7 @@ function getInitialLocale() {
 
 loadI18n();
 
-function loadI18n() {
+async function loadI18n() {
   Vue.use(VueI18n);
 
   const messages = {
@@ -56,7 +60,14 @@ function loadI18n() {
     de: bundledMessages.de,
   };
 
-  const activeLocale = getInitialLocale();
+  let activeLocale = getInitialLocale();
+  if (!messages[activeLocale]) {
+    const loaded = await loadLanguage(activeLocale);
+    activeLocale = (loaded && loaded.locale) || "en";
+    if (loaded && loaded.default && !messages[activeLocale]) {
+      messages[activeLocale] = loaded.default;
+    }
+  }
 
   const i18n = new VueI18n({
     locale: activeLocale,

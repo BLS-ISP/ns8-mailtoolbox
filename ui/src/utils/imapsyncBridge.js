@@ -1,3 +1,7 @@
+//
+// Copyright (C) 2026 BLS-ISP
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
 export function formatUnixTimestamp(epochSec) {
   const num = Number(epochSec);
   if (!epochSec || isNaN(num) || num <= 0) {

@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
 
+#
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
 """Shared NS8 mail-server Rspamd auto-discovery (with TTL caching) and live AD/OpenLDAP group discovery helpers."""
 
 from __future__ import annotations

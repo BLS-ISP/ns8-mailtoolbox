@@ -1,3 +1,5 @@
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
 """LDAP / Active Directory client for NS8 OpenLDAP (rfc2307) and Samba AD (ad).
 
 Supports:

@@ -1,3 +1,8 @@
+#
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
 """RFC 5804 / Dovecot 2.4 Pigeonhole ManageSieve TCP mock server for E2E verification."""
 
 from __future__ import annotations

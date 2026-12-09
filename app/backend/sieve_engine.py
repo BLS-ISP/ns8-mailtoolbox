@@ -1,3 +1,5 @@
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Sieve script generator, sanitizer, and read-only SOGo script parser.
 
 Targets Dovecot 2.4 (Pigeonhole) ManageSieve and enforces strict coexistence

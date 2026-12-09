@@ -1,3 +1,5 @@
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Phase 3 tests: Spam Quarantine Digest + Two-Step Release, Rspamd Mail-Tracking, and Connectors."""
 
 from __future__ import annotations

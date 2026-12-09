@@ -1,1 +1,122 @@
-[]
+[
+  {
+    "name": {
+      "en": "Mail Toolbox status",
+      "de": "Mail-Toolbox-Status"
+    },
+    "description": {
+      "en": "View Mail Toolbox dashboard, coupled NS8 Mail server, Secretariat Portal, and service KPIs",
+      "de": "Mail-Toolbox-Übersicht, gekoppelte NS8-Mail-Instanz, Sekretariats-Portal und Dienststatus öffnen"
+    },
+    "tags": {
+      "en": ["mail", "toolbox", "status", "dashboard", "secretariat", "portal"],
+      "de": ["mail", "toolbox", "status", "übersicht", "sekretariat", "portal"]
+    },
+    "path": "?page=status"
+  },
+  {
+    "name": {
+      "en": "Mailboxes and absences",
+      "de": "Postfächer und Abwesenheiten"
+    },
+    "description": {
+      "en": "Manage central vacation auto-replies, SOGo absences, and deputy email forwarding",
+      "de": "Zentrale Abwesenheitsnotizen, SOGo-Abwesenheiten und Stellvertreter-Weiterleitungen verwalten"
+    },
+    "tags": {
+      "en": ["mailboxes", "vacation", "absence", "out of office", "forwarding", "sogo", "sieve"],
+      "de": ["postfächer", "abwesenheit", "urlaub", "weiterleitung", "stellvertreter", "sogo", "sieve"]
+    },
+    "path": "?page=mailboxes"
+  },
+  {
+    "name": {
+      "en": "Company signatures",
+      "de": "Firmensignaturen"
+    },
+    "description": {
+      "en": "Configure central Before-DKIM HTML and plain-text email signatures and Postfix Milter rules",
+      "de": "Zentrale Before-DKIM-HTML- und Text-Firmensignaturen sowie Postfix-Milter-Regeln konfigurieren"
+    },
+    "tags": {
+      "en": ["signatures", "footer", "disclaimer", "milter", "dkim", "postfix"],
+      "de": ["signaturen", "firmensignatur", "fußzeile", "milter", "dkim", "postfix"]
+    },
+    "path": "?page=signatures"
+  },
+  {
+    "name": {
+      "en": "Mail tracking and quarantine",
+      "de": "Mail-Verfolgung und Quarantäne"
+    },
+    "description": {
+      "en": "Search Rspamd mail delivery history, inspect spam quarantine, and manage sender allowlist",
+      "de": "Rspamd-Mail-Verlauf durchsuchen, Spam-Quarantäne prüfen und Absender-Freigabeliste verwalten"
+    },
+    "tags": {
+      "en": ["tracking", "history", "rspamd", "spam", "quarantine", "digest", "allowlist"],
+      "de": ["verfolgung", "verlauf", "rspamd", "spam", "quarantäne", "digest", "freigabeliste"]
+    },
+    "path": "?page=mail-tracking"
+  },
+  {
+    "name": {
+      "en": "External POP3/IMAP connectors",
+      "de": "Externe POP3/IMAP-Connectoren"
+    },
+    "description": {
+      "en": "Manage external POP3/IMAP mail fetch accounts and coupled NS8 IMAP-Sync tasks",
+      "de": "Externe POP3/IMAP-Abrufkonten sowie gekoppelte NS8-IMAP-Sync-Aufgaben verwalten"
+    },
+    "tags": {
+      "en": ["connectors", "pop3", "imap", "imapsync", "fetchmail", "external", "sync"],
+      "de": ["connectoren", "pop3", "imap", "imapsync", "abruf", "extern", "synchronisation"]
+    },
+    "path": "?page=connectors"
+  },
+  {
+    "name": {
+      "en": "Templates and audit log",
+      "de": "Vorlagen und Änderungsprotokoll"
+    },
+    "description": {
+      "en": "Edit company out-of-office templates and inspect the Mail Toolbox audit trail",
+      "de": "Firmenvorlagen für Abwesenheiten bearbeiten und das Mail-Toolbox-Änderungsprotokoll einsehen"
+    },
+    "tags": {
+      "en": ["templates", "placeholders", "audit", "log", "history"],
+      "de": ["vorlagen", "platzhalter", "audit", "protokoll", "änderungsprotokoll"]
+    },
+    "path": "?page=templates"
+  },
+  {
+    "name": {
+      "en": "Mail Toolbox settings",
+      "de": "Mail-Toolbox-Einstellungen"
+    },
+    "description": {
+      "en": "Configure NS8 Mail coupling, Secretariat Web Portal, Rspamd connection, and quarantine digest",
+      "de": "NS8-Mail-Kopplung, Sekretariats-Webansicht, Rspamd-Anbindung und Quarantäne-Digest einrichten"
+    },
+    "tags": {
+      "en": ["settings", "configuration", "portal", "traefik", "rspamd", "digest", "groups"],
+      "de": ["einstellungen", "konfiguration", "portal", "traefik", "rspamd", "digest", "gruppen"]
+    },
+    "path": "?page=settings"
+  },
+  {
+    "name": {
+      "en": "About Mail Toolbox",
+      "de": "Über Mail Toolbox"
+    },
+    "description": {
+      "en": "View Mail Toolbox version, source package, documentation, and authors",
+      "de": "Mail-Toolbox-Version, Quellpaket, Dokumentation und Autoren anzeigen"
+    },
+    "tags": {
+      "en": ["about", "version", "documentation", "support"],
+      "de": ["über", "version", "dokumentation", "support"]
+    },
+    "path": "?page=about"
+  }
+]

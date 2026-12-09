@@ -1,3 +1,5 @@
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Phase 3a Spam Quarantine Digest, Scanner-Safe Public Token Release & Sender Allowlist.
 
 Connects to Dovecot via IMAP Master-User (`\x00user*vmail\x00pass`), inspects `Junk` headers via
@@ -25,11 +27,12 @@ import logging
 import re
 import secrets
 import smtplib
+import ssl
 import threading
 import time
 from typing import Any, Callable, Iterator
 
-from app.backend.config import AppSettings, MailSettings, get_settings
+from app.backend.config import AppSettings, MailSettings, SmarthostSettings, get_settings
 from app.backend.db import (
     add_audit_entry,
     add_sender_allowlist,
@@ -158,23 +161,83 @@ def open_master_imap(
             pass
 
 
+def _deliver_via_smarthost(
+    raw_bytes: bytes,
+    mail_from: str,
+    rcpt_to: str,
+    sh_cfg: SmarthostSettings,
+) -> None:
+    """Deliver an RFC 5322 message via the NS8 cluster Smarthost (`none`, `starttls`, or `tls`)."""
+    mode = (sh_cfg.encrypt_smtp or "none").strip().lower()
+    tls_ctx = ssl.create_default_context()
+    if not sh_cfg.tls_verify:
+        tls_ctx.check_hostname = False
+        tls_ctx.verify_mode = ssl.CERT_NONE
+
+    if mode in ("tls", "ssl", "smtps"):
+        smtp_ctx: Any = smtplib.SMTP_SSL(
+            sh_cfg.host,
+            int(sh_cfg.port),
+            timeout=float(sh_cfg.timeout),
+            context=tls_ctx,
+        )
+    else:
+        smtp_ctx = smtplib.SMTP(
+            sh_cfg.host,
+            int(sh_cfg.port),
+            timeout=float(sh_cfg.timeout),
+        )
+
+    with smtp_ctx as smtp:
+        smtp.ehlo()
+        if mode == "starttls":
+            smtp.starttls(context=tls_ctx)
+            smtp.ehlo()
+        if sh_cfg.username:
+            smtp.login(sh_cfg.username, sh_cfg.password)
+        smtp.sendmail(mail_from, [rcpt_to], raw_bytes)
+
+
 def deliver_smtp_raw(
     raw_bytes: bytes,
     mail_from: str,
     rcpt_to: str,
     mail_cfg: MailSettings,
+    smarthost_cfg: SmarthostSettings | None = None,
 ) -> None:
-    """Send an RFC 5322 message via internal SMTP submission."""
+    """Send an RFC 5322 message via `ns8-mail` SMTP submission, with cluster Smarthost fallback."""
     if _custom_smtp_sender is not None:
         _custom_smtp_sender(raw_bytes, mail_from, rcpt_to, mail_cfg)
         return
 
-    if not mail_cfg.host:
-        raise RuntimeError("MAIL_HOST is not configured for SMTP delivery")
+    primary_exc: Exception | None = None
+    if mail_cfg.host:
+        try:
+            with smtplib.SMTP(mail_cfg.host, int(mail_cfg.submission_port), timeout=10.0) as smtp:
+                smtp.ehlo_or_helo_if_needed()
+                smtp.sendmail(mail_from, [rcpt_to], raw_bytes)
+            return
+        except Exception as exc:
+            primary_exc = exc
+    else:
+        primary_exc = RuntimeError("MAIL_HOST is not configured for SMTP delivery")
 
-    with smtplib.SMTP(mail_cfg.host, int(mail_cfg.submission_port), timeout=10.0) as smtp:
-        smtp.ehlo_or_helo_if_needed()
-        smtp.sendmail(mail_from, [rcpt_to], raw_bytes)
+    sh_cfg = smarthost_cfg if smarthost_cfg is not None else get_settings().smarthost
+    if sh_cfg.enabled and sh_cfg.host:
+        if mail_cfg.host:
+            logger.warning(
+                "Primary ns8-mail SMTP submission to %s:%s failed (%s); falling back to cluster Smarthost %s:%s",
+                mail_cfg.host,
+                mail_cfg.submission_port,
+                primary_exc,
+                sh_cfg.host,
+                sh_cfg.port,
+            )
+        _deliver_via_smarthost(raw_bytes, mail_from, rcpt_to, sh_cfg)
+        return
+
+    assert primary_exc is not None
+    raise primary_exc
 
 
 def resolve_local_mailbox_user(

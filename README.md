@@ -85,7 +85,7 @@ flowchart TB
 ### Update Safety with `ns8-mail`, `ns8-sogo`, and `ns8-imapsync`
 - **Zero Container Patching:** `ns8-mail-toolbox` runs in its own isolated rootless Podman user namespace and communicates exclusively via official NS8 authorizations (`traefik@node:routeadm`, `mail@any:mailadm`, `cluster:accountconsumer`, `imapsync@any:reader`), standard RFC protocols (ManageSieve, IMAP, SMTP, LDAP, HTTP/HTTPS, Milter), and NS8 persistent environment hooks (`POSTFIX_MILTERS`).
 - **Rootless Podman 4 & Podman 5 Compatibility:** `imageroot/bin/discover-services` automatically detects Podman 4 `slirp4netns:allow_host_loopback=true` (`10.0.2.2`) vs Podman 5 `pasta:--map-gw` (`host.containers.internal`), ensuring local host gateway connections work reliably across Rocky Linux 9, Debian 12, and upgraded container runtimes.
-- **Cluster Event Listeners:** Automatically refreshes service endpoints, mailbox/alias caches, and `ns8-imapsync` bridge state whenever `ns8-mail` emits `mail-settings-changed`, the account provider emits `user-domain-changed`, or the 60-minute background cache sync timer fires.
+- **Cluster Event Listeners:** Automatically refreshes service endpoints, cluster SMTP Smarthost fallback settings, mailbox/alias caches, and `ns8-imapsync` bridge state whenever `ns8-mail` emits `mail-settings-changed`, the account provider emits `user-domain-changed`, the cluster emits `smarthost-changed`, or the 60-minute background cache sync timer fires.
 
 ---
 
@@ -165,12 +165,16 @@ runagent -m mail1 python3 -c "import agent; agent.unset_env('POSTFIX_MILTERS')" 
 
 | Path | Description |
 | :--- | :--- |
-| [`./CHANGELOG.md`](./CHANGELOG.md) | Release history (`v1.0.0` through `v1.0.7`) in Keep a Changelog format |
+| [`./CHANGELOG.md`](./CHANGELOG.md) | Release history (`v1.0.0` through `1.0.8`) in Keep a Changelog format |
+| [`./PRIVACY.md`](./PRIVACY.md) | Self-hosted data processing, encryption at rest, GDPR privacy scope, and terms |
+| [`./SECURITY.md`](./SECURITY.md) | Rootless security architecture and private vulnerability reporting policy |
+| [`./CONTRIBUTING.md`](./CONTRIBUTING.md) | NS8 coding rules, LF/SPDX/i18n conventions, and pull request checklist |
+| [`./TESTING.md`](./TESTING.md) | Offline `pytest` wire-protocol E2E gate and live NS8 QEMU / Robot Framework runner guide |
 | [`./imageroot/README.md`](./imageroot/README.md) | NS8 rootless module agent, systemd user units, discovery/cache helpers, events, and all 27 NS8 actions |
 | [`./ui/README.md`](./ui/README.md) | NS8 Cockpit Admin UI (`Vue 2.7` + `@nethserver/ns8-ui-lib` + Carbon Design System, `EN \| DE`) |
 | [`./app/README.md`](./app/README.md) | Runtime `mail-toolbox-app` container (`FastAPI` `:8080`, `asyncio` Postfix Milter `:8090`, SQLite WAL) |
 | [`./app/frontend/README.md`](./app/frontend/README.md) | Standalone `Vue 3 + Vite` Secretariat Web Portal & Two-Step Spam Quarantine Release SPA (`EN \| DE`) |
-| [`./tests/README.md`](./tests/README.md) | Static NS8 architecture/schema/i18n guards and live wire-protocol E2E test suites |
+| [`./tests/README.md`](./tests/README.md) | Static NS8 architecture/schema/i18n guards, wire-protocol E2E suites, and Robot Framework suites |
 
 ---
 
@@ -208,15 +212,31 @@ npm --prefix ui run lint
 npm --prefix ui run build
 
 # 3. Run Backend, NS8 Static Rules, JSON Schema & Wire-Protocol E2E Test Suites
-pip install -r app/backend/requirements.txt pytest pytest-asyncio httpx jsonschema pyyaml
+pip install -r app/backend/requirements-dev.txt
 pytest app/backend/tests tests -v
 
 # 4. Build NS8 OCI Images (Linux with Podman + Buildah)
 REPOBASE=ghcr.io/bls-isp IMAGETAG=latest bash build-images.sh
 ```
 
+See [`./TESTING.md`](./TESTING.md) for live NethServer 8 cluster testing via `run-ns8-tests` (`Robot Framework` + Playwright).
+
+---
+
+## Data Privacy & Terms
+
+`ns8-mail-toolbox` runs **100% self-hosted** on your NethServer 8 cluster with zero external telemetry, zero cloud dependencies, Fernet-encrypted connector credentials at rest, strict `0600` secret file permissions, and clean ManageSieve restoration upon uninstallation. For full GDPR / EU data treatment details, see [`./PRIVACY.md`](./PRIVACY.md).
+
+---
+
+## Community & Support
+
+- **NethServer Community Forum:** Discuss features, deployment architectures, and feedback at [community.nethserver.org](https://community.nethserver.org/).
+- **Issue Tracker:** Report bugs or feature requests on [GitHub Issues (`BLS-ISP/ns8-mailtoolbox`)](https://github.com/BLS-ISP/ns8-mailtoolbox/issues).
+- **Security Advisories:** Report security vulnerabilities privately per [`./SECURITY.md`](./SECURITY.md).
+
 ---
 
 ## License
 
-Licensed under the **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`). See [LICENSE](./LICENSE) for details.
+Licensed under the **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`). See [`./LICENSE`](./LICENSE) for the full license text.

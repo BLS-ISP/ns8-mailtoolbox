@@ -1,3 +1,5 @@
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Unified Carbon-inspired HTML + Plaintext system email builder for NS8 Mail Toolbox.
 
 Eliminates 998-byte 8bit HTML line-splitting corruption by emitting clean short HTML lines

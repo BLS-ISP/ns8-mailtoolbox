@@ -473,6 +473,7 @@
     "documentation": "Dokumentation",
     "bugs": "Fehlerberichte",
     "source_code": "Quellcode",
+    "source_package": "Quellpaket",
     "authors": "Autoren"
   },
   "software_center": {

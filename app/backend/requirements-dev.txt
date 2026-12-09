@@ -1,0 +1,8 @@
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+-r requirements.txt
+pytest==9.2.0
+httpx==0.28.1
+jsonschema==4.26.0
+pyyaml==6.0.4

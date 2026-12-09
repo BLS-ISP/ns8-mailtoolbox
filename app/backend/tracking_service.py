@@ -1,3 +1,5 @@
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Phase 3b Fast Mail-Tracking Search backed by Rspamd Controller `/history` + SQLite cache.
 
 Supports both direct local Rspamd (`http://127.0.0.1:11334` with `Password` header) and

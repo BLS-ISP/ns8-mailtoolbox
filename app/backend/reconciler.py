@@ -1,3 +1,5 @@
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Periodic background reconciler & scheduler for NS8 Mail Toolbox (Phases 1–3).
 
 Handles:

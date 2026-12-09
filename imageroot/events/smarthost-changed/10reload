@@ -1,0 +1,12 @@
+#!/bin/bash
+
+#
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Refresh discovered cluster SMTP smarthost settings (`config/discovery_smarthost.env`)
+# whenever the NS8 cluster smarthost configuration changes.
+
+cat >/dev/null || true
+/usr/local/bin/runagent discover-services || true

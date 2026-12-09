@@ -1,3 +1,5 @@
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
 """v1.0.4 tests: NS8 IMAP-Sync (`ns8-imapsync`) Sync Bridge & Admin Failure Alerts."""
 
 from __future__ import annotations

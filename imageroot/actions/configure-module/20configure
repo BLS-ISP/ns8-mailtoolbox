@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
 
+#
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
 """Persist NS8 Mail Toolbox configuration, resolve WireGuard/localhost Milter bind IP, bind user domain, write toolbox_settings.json, manage optional Traefik route, and sync caches."""
 
 from __future__ import annotations

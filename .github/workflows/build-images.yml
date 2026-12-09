@@ -3,7 +3,7 @@ name: Build & Publish NS8 OCI Images
 on:
   push:
     branches: ["main"]
-    tags: ["v*"]
+    tags: ["[0-9]*", "v*"]
   workflow_dispatch:
 
 env:
@@ -15,8 +15,9 @@ jobs:
     name: Build mail-toolbox & mail-toolbox-app
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
       packages: write
+      security-events: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -61,7 +62,11 @@ jobs:
           owner_lc="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
           if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
             imagetag="${GITHUB_REF_NAME#v}"
-            imagetags="${imagetag} latest"
+            if [[ "${imagetag}" == *"-"* ]]; then
+              imagetags="${imagetag}"
+            else
+              imagetags="${imagetag} latest"
+            fi
           else
             imagetag="latest"
             branch_tag="$(echo "${GITHUB_REF_NAME:-main}" | tr -cd 'a-zA-Z0-9._-')"
@@ -94,3 +99,44 @@ jobs:
             exit 1
           fi
           sudo chown "${USER}:${USER}" "${GITHUB_OUTPUT}" || true
+
+      - name: Generate CycloneDX SBOM with Aquasecurity Trivy
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: "fs"
+          scan-ref: "."
+          format: "cyclonedx"
+          output: "mail-toolbox-sbom.cdx.json"
+          exit-code: "0"
+
+      - name: Run Aquasecurity Trivy vulnerability & misconfiguration scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: "fs"
+          scan-ref: "."
+          format: "table"
+          severity: "CRITICAL,HIGH"
+          exit-code: "0"
+
+      - name: Upload CycloneDX SBOM artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mail-toolbox-sbom-cdx
+          path: mail-toolbox-sbom.cdx.json
+          if-no-files-found: warn
+
+      - name: Attach CycloneDX SBOM to GitHub Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [[ -f mail-toolbox-sbom.cdx.json ]]; then
+            for attempt in 1 2 3; do
+              if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+                gh release upload "${GITHUB_REF_NAME}" mail-toolbox-sbom.cdx.json --clobber || true
+                break
+              fi
+              sleep 5
+            done
+          fi

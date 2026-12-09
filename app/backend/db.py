@@ -1,3 +1,5 @@
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
 """SQLite WAL persistence layer for NS8 Mail Toolbox (Phases 1, 2, and 3).
 
 Manages:

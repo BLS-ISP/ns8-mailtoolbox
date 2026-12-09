@@ -1,3 +1,5 @@
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
 """End-to-end FastAPI endpoint contract, static SPA serving, SQLite schema, and backup CLI tests."""
 
 from __future__ import annotations

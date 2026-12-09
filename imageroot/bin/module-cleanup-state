@@ -1,6 +1,11 @@
 #!/bin/bash
 
 #
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
 # Remove temporary SQLite online backup snapshot after Restic backup completes.
 #
 

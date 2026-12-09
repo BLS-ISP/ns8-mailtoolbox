@@ -20,7 +20,15 @@ tests/
 ├── test_v104_imapsync_bridge_e2e.py              # v1.0.4 E2E: NS8 IMAP-Sync (ns8-imapsync) bridge, Node JS & 24h SMTP alerts
 ├── test_v105_notification_and_cache_ttl_e2e.py   # v1.0.5 E2E: Silent NS8 sub-tasks & 300s/3600s smart TTL caching
 ├── test_v106_system_emails_e2e.py                # v1.0.6 E2E: 60-item SOGo digest, quoted-printable DOM, IMAP APPEND & alerts
-└── test_v107_quarantine_scale_and_timeout_e2e.py # v1.0.7 E2E: ISP-scale batch UID FETCH, AD non-mailbox skip, 30s cache & digest retry
+├── test_v107_quarantine_scale_and_timeout_e2e.py # v1.0.7 E2E: ISP-scale batch UID FETCH, AD non-mailbox skip, 30s cache & digest retry
+├── test_v108_smarthost_and_certification_e2e.py  # 1.0.8 E2E: Cluster Smarthost discovery/TCP fallback & publish-ns8-repo generator
+├── __init__.robot                                # Live NS8 QEMU Robot Framework SSH suite setup (run-ns8-tests / test-module.yml)
+├── api.resource                                  # Live NS8 Robot Framework `api-cli run` JSON task helper
+├── ldap_providers.resource                       # Live NS8 Robot Framework OpenLDAP internal user-domain fixture
+├── 10_install_mail.robot                         # Live NS8 Robot Framework OpenLDAP + `ns8-mail` dependency setup
+├── 20_mail_toolbox.robot                         # Live NS8 Robot Framework `install` & `update` module action verification
+├── 30_ui.robot                                   # Live NS8 Robot Framework `[Tags] ui` Playwright Cockpit screenshot suite
+└── 90_uninstall.robot                            # Live NS8 Robot Framework clean `remove-module --no-preserve` teardown
 ```
 
 Companion backend unit and service test suites in [`../app/backend/tests/`](../app/backend/tests/):
@@ -38,6 +46,7 @@ Companion backend unit and service test suites in [`../app/backend/tests/`](../a
 | `test_v104_imapsync_bridge.py` | `imapsync_cache.json` missing/corrupt/populated handling and 24-hour-cooldown `check_imapsync_bridge_alerts()` recovery state machine |
 | `test_v106_email_overhaul.py` | `email_templates.py` Carbon HTML+Plaintext builders, `quoted-printable` line safety, `ad.`/`ldap.` sender domain stripping, `BODY.PEEK[HEADER]` scans, and direct `INBOX` IMAP `APPEND` with SMTP fallback |
 | `test_v107_quarantine_perf.py` | Authoritative `mailboxes_cache.json` AD non-mailbox exclusion, chunked `50`-UID batch `UID FETCH`, `SINCE DD-Mon-YYYY` digest filter, 30s quarantine cache (`force_refresh`), 20s soft scan deadline, and 15m scheduled digest retry backoff |
+| `test_v108_smarthost_and_hardening.py` | `discovery_smarthost.env` parsing, cluster Smarthost fallback (`none` / `starttls` / `tls`), production vs dev requirements split, `Containerfile` `HEALTHCHECK`, and SPDX headers |
 
 ---
 
@@ -55,14 +64,14 @@ Companion backend unit and service test suites in [`../app/backend/tests/`](../a
 | `test_build_images_sh_labels_and_permissions` | Checks `org.nethserver.authorizations` (`traefik@node:routeadm mail@any:mailadm cluster:accountconsumer imapsync@any:reader`), `tcp-ports-demand=2`, `rootfull=0`, `\r` stripping, and narrow `chmod +x` globs (`actions/*/[0-9]*`, `events/*/[0-9]*`, `update-module.d/*`, `bin/*`) that never touch `imageroot/README.md`. |
 | `test_backup_restore_clone_and_python_syntax` | Validates `etc/state-include.conf`, `module-dump-state` / `module-cleanup-state`, all **27 NS8 action directories** (4 lifecycle + 23 UI/API), `#!` shebangs, Python AST syntax, and JSON files. |
 | `test_zero_crlf_line_endings` | Scans all non-binary files across the repository and fails on any `\r\n` or stray `\r` byte. |
-| `test_app_containerfile` | Verifies `python:3.12` base image, `/app/__init__.py`, exposed ports `8080` & `8090`, and `uvicorn app.backend.main:app`. |
+| `test_app_containerfile` | Verifies `python:3.12` base image, `HEALTHCHECK` against `/api/health`, `/app/__init__.py`, exposed ports `8080` & `8090`, `uvicorn app.backend.main:app`, and production vs dev `requirements.txt` separation. |
 | `test_ui_never_calls_create_success_notification_for_app` | Forbids `createSuccessNotificationForApp` (absent from `@nethserver/ns8-ui-lib`) and enforces 2-argument `createErrorNotificationForApp(err, msg)`. |
 | `test_ui_tasks_set_is_notification_hidden` | Verifies all `createModuleTaskForApp` / `createClusterTaskForApp` calls across `ui/src/**` except `configure-module` in `Settings.vue` (`40/41`) set `isNotificationHidden: true`. |
 | `test_ui_carbon_icons_registered` | Verifies every `@carbon/icons-vue` tag in `<template>` is registered in `components` and every `:icon` prop is exposed in `data()` / `computed`. |
 | `test_ui_and_portal_i18n_translations_and_fallback` | Enforces 100% `en`/`de` key parity in both `ui/public/i18n/{en,de}/translation.json` and `app/frontend/src/i18n/messages.js`, mandatory NS8 keys, strict English (`en`) default locale without `navigator.language` override, and `<html lang="en">` in `app/frontend/index.html`. |
 | `test_contract_cockpit_ui_to_imageroot_actions_and_schemas` | Cross-checks all 23 Cockpit module actions, `Settings.vue` / `Signatures.vue` / `Connectors.vue` / `Status.vue` fields, `MailTracking.vue` lazy quarantine loading (`onTabSelected` / `force_refresh`), and ensures external `ns8-imapsync` bridge tasks (`list-tasks`, `start-task`, `stop-task`, `get-log`) target `targetModuleId` rather than `this.instanceName`. |
-| `test_release_artifacts_license_and_ns8_repo_workflow` | Verifies `GPL-3.0` `LICENSE`, `.github/workflows/publish-ns8-repo.yml`, and clean Sieve cleanup in `destroy-module/20destroy`. |
-| `test_github_release_alignment_and_english_readme` | Audits all **7 repository Markdown files** (`README.md`, `CHANGELOG.md`, `imageroot/README.md`, `ui/README.md`, `app/README.md`, `app/frontend/README.md`, `tests/README.md`) for 100% English-only prose, valid relative links, `BLS-ISP` OCI/Software Center metadata alignment, and `1.0.7` version consistency. |
+| `test_release_artifacts_license_and_ns8_repo_workflow` | Verifies full verbatim `GPL-3.0` `LICENSE` (`>=30` KB), `256x256` RGBA `module_default_logo.png`, multi-size `favicon.ico`, `1280x960` `screenshots/*.png`, `productionSourceMap: false` (`0` `.js.map` files), `shortcuts.json`, `renovate.json`, `smarthost-changed/10reload`, `tests/*.robot`, Trivy CycloneDX SBOM workflow, and clean Sieve cleanup in `destroy-module/20destroy`. |
+| `test_github_release_alignment_and_english_readme` | Audits all **11 repository Markdown files** (`README.md`, `CHANGELOG.md`, `PRIVACY.md`, `SECURITY.md`, `CONTRIBUTING.md`, `TESTING.md`, `imageroot/README.md`, `ui/README.md`, `app/README.md`, `app/frontend/README.md`, `tests/README.md`) for 100% English-only prose, valid relative links, `SPDX-License-Identifier: GPL-3.0-or-later` headers across all source files, `BLS-ISP` OCI/Software Center metadata alignment, and `1.0.8` version consistency. |
 | `test_contract_imageroot_to_backend_internal_routes` | Verifies every `/api/internal/*` URL called in `imageroot/` matches a registered FastAPI route in `app.backend.main:app`. |
 | `test_contract_portal_frontend_to_backend_api_routes` | Verifies every `/api/*` endpoint called in `app/frontend/src/**` matches a registered FastAPI route. |
 | `test_jsonschema_ui_inputs_and_live_backend_outputs` | Validates all **41 Draft-07 JSON schemas** (`validate-input.json` & `validate-output.json`), UI payloads (including `null` / `{}` / `force_refresh` on `list-mailboxes`, `list-connectors` & `list-quarantine`), and live FastAPI `TestClient` responses. |
@@ -87,12 +96,28 @@ Companion backend unit and service test suites in [`../app/backend/tests/`](../a
    - Reproduces the 60-item `genera@bls-isp.net` (`ad.bls-isp.net`) SOGo production scenario over real TCP `MockImapServer` + `MockSmtpSubmissionServer` (verifying old `Junk` digest loop immunity, 50-item cap + overflow banner, `quoted-printable` wire lines, `html.parser` strict tag balance with zero links outside `<table>`, public `@bls-isp.net` sender domain, and direct `INBOX` IMAP `APPEND`), plus multipart HTML + Plaintext Connector and `ns8-imapsync` failure alerts across local `INBOX` `APPEND` and external SMTP fallback.
 6. **`tests/test_v107_quarantine_scale_and_timeout_e2e.py`**:
    - Simulates a multi-mailbox ISP / Samba AD server over real TCP `MockImapServer` (`15` enabled mailboxes + `5` disabled mailboxes + `15` non-mailbox AD service/VPN accounts, plus `250` spam messages in `Junk` split across recent and `>30`-day-old `INTERNALDATE` entries), verifying `imageroot/actions/list-quarantine/20read` sub-second chunked batch `UID FETCH` (`<=2` FETCH commands instead of `250`, `0` IMAP auth attempts on non-mailbox AD or disabled users, `<50`ms 30s cache hit vs `force_refresh: true` live rescan), `imageroot/actions/run-digest-now/20write` `SINCE` 14-day filtering + unconfigured `exit 0` guard, and `check_and_run_scheduled_digest` transient-failure retry after the 15-minute cooldown.
+7. **`tests/test_v108_smarthost_and_certification_e2e.py`**:
+   - Exercises `imageroot/bin/discover-services` writing `config/discovery_smarthost.env` from `agent.get_smarthost_settings(rdb)`, verifies automatic authenticated TCP SMTP fallback (`deliver_smtp_raw` and `check_imapsync_bridge_alerts`) to `MockSmtpSubmissionServer` when the primary `ns8-mail` submission port refuses connections (plus clean disable reload on `smarthost-changed`), and executes the embedded Python generator from `.github/workflows/publish-ns8-repo.yml` to validate `1.0.8` `repodata.json`, `logo.png`, and `screenshots/*.png`.
 
 ---
 
-## Running the Test Suites
+## Live NS8 Cluster Robot Framework Suites (`tests/*.robot`)
 
-Run all commands from the repository root (see also [`../README.md`](../README.md), [`../imageroot/README.md`](../imageroot/README.md), [`../ui/README.md`](../ui/README.md), [`../app/README.md`](../app/README.md), and [`../app/frontend/README.md`](../app/frontend/README.md)):
+In addition to the 100% offline `pytest` suites, `tests/*.robot` provides official NethServer 8 live-cluster integration and Playwright UI screenshot suites compatible with [`NethServer/ns8-github-actions`](https://github.com/NethServer/ns8-github-actions) (`run-ns8-tests` and `.github/workflows/test-module.yml`; see [`../TESTING.md`](../TESTING.md)):
+
+```bash
+# Run live cluster Robot Framework suites against an NS8 leader node (requires Podman + root SSH key)
+run-ns8-tests <LEADER_NODE> ghcr.io/bls-isp/mail-toolbox:1.0.8
+
+# Include Playwright Cockpit UI screenshot tests ([Tags] ui)
+RUN_UI_TESTS=true run-ns8-tests <LEADER_NODE> ghcr.io/bls-isp/mail-toolbox:1.0.8
+```
+
+---
+
+## Running the Offline Test Suites
+
+Run all commands from the repository root (see also [`../README.md`](../README.md), [`../TESTING.md`](../TESTING.md), [`../PRIVACY.md`](../PRIVACY.md), [`../SECURITY.md`](../SECURITY.md), [`../CONTRIBUTING.md`](../CONTRIBUTING.md), [`../imageroot/README.md`](../imageroot/README.md), [`../ui/README.md`](../ui/README.md), [`../app/README.md`](../app/README.md), and [`../app/frontend/README.md`](../app/frontend/README.md)):
 
 ```bash
 # 1. Build the Secretariat Portal SPA first (required by tests/test_e2e_smoke.py)
@@ -104,8 +129,8 @@ npm --prefix ui ci --legacy-peer-deps
 npm --prefix ui run lint
 npm --prefix ui run build
 
-# 3. Install Python test dependencies
-pip install -r app/backend/requirements.txt pytest pytest-asyncio httpx jsonschema pyyaml
+# 3. Install Python runtime + test dependencies
+pip install -r app/backend/requirements-dev.txt
 
 # 4. Run the complete Backend + Static NS8 Rules + Wire-Protocol E2E suite
 pytest app/backend/tests tests -v

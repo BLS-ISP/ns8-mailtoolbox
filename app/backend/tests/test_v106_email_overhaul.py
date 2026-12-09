@@ -1,3 +1,5 @@
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
 """v1.0.6 tests: Carbon HTML+Plaintext Email Overhaul, Quoted-Printable, Direct INBOX APPEND & Loop Prevention."""
 
 from __future__ import annotations

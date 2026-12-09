@@ -1,3 +1,8 @@
+<!--
+  Copyright (C) 2026 BLS-ISP
+
+  SPDX-License-Identifier: GPL-3.0-or-later
+-->
 <template>
   <header class="top-header">
     <div class="top-header-inner">

@@ -1,3 +1,5 @@
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
 """v1.0.1 tests: Rspamd HTTPS self-signed TLS + Basic Auth, AD nested/primary groups & UPN auth."""
 
 from __future__ import annotations

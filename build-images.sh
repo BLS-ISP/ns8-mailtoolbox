@@ -1,6 +1,11 @@
 #!/bin/bash
 
 #
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
 # Build NS8 Mail Toolbox OCI images:
 #   - ${repobase}/mail-toolbox-app (Python 3.12 FastAPI + Milter + Secretariat Web Portal)
 #   - ${repobase}/mail-toolbox     (NS8 rootless module image: /imageroot + /ui)

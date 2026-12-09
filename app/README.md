@@ -6,13 +6,14 @@ This directory contains the container definition (`app/Containerfile`), the Pyth
 
 ## Container Architecture (`app/Containerfile`)
 
-- **Base Image**: `docker.io/library/python:3.12-slim`
+- **Base Image**: `docker.io/library/python:3.12-slim-bookworm` (pinned production dependencies in `app/backend/requirements.txt`; test/lint tooling separated into `app/backend/requirements-dev.txt`; built-in `HEALTHCHECK` against `http://127.0.0.1:8080/api/health`).
+- **Rootless Execution (`org.nethserver.rootfull=0`)**: Runs inside a rootless Podman user namespace where container UID 0 maps directly to the unprivileged host module user (`mail-toolboxN`), keeping bind-mounted `./data` and `./config` directories read-writable across seamless upgrades without host root privileges.
 - **Exposed Ports**:
   - `8080/tcp` — FastAPI HTTP server serving `/api/*` (Secretariat & Quarantine Portal API), `/api/internal/*` (NS8 Cockpit internal action API), and the static Vue 3 SPA bundle mounted at `/app/static`.
   - `8090/tcp` — Pure-Python `asyncio` binary Postfix/Sendmail Milter server (`MilterServer`) for server-side Before-DKIM corporate signature injection.
 - **Persistent Mounts** (bound from `%E/state` by `imageroot/systemd/user/mail-toolbox.service`):
   - `/app/data` — SQLite WAL database (`toolbox.sqlite`) and online Restic backup snapshots (`toolbox-backup.sqlite`).
-  - `/app/config` — Runtime discovery files (`discovery_mail.env`, `discovery_ldap.env`), `0600` secrets (`master.creds`, `internal.token`, `toolbox_settings.json`), and JSON caches (`mailboxes_cache.json`, `imapsync_cache.json`).
+  - `/app/config` — Runtime discovery files (`discovery_mail.env`, `discovery_ldap.env`, `discovery_smarthost.env`), `0600` secrets (`master.creds`, `internal.token`, `toolbox_settings.json`), and JSON caches (`mailboxes_cache.json`, `imapsync_cache.json`).
 
 ---
 
@@ -21,7 +22,7 @@ This directory contains the container definition (`app/Containerfile`), the Pyth
 | File | Responsibility |
 | :--- | :--- |
 | `main.py` | FastAPI application entrypoint, `lifespan` startup/shutdown manager (SQLite WAL init, `MilterServer` listener on `:8090`, background `reconciler_loop`), all HTTP routes, and path-traversal-safe static SPA serving. |
-| `config.py` | Dynamic hot-reload configuration loader merging environment variables, `discovery_mail.env`, `discovery_ldap.env`, `master.creds`, `internal.token`, `toolbox_settings.json`, `mailboxes_cache.json`, and `imapsync_cache.json`. Performs rootless Podman host-loopback translation (`127.0.0.1` / `localhost` -> `CONTAINER_HOST_GATEWAY`) while keeping stored UI URLs clean. |
+| `config.py` | Dynamic hot-reload configuration loader merging environment variables, `discovery_mail.env`, `discovery_ldap.env`, `discovery_smarthost.env` (`SmarthostSettings`), `master.creds`, `internal.token`, `toolbox_settings.json`, `mailboxes_cache.json`, and `imapsync_cache.json`. Performs rootless Podman host-loopback translation (`127.0.0.1` / `localhost` -> `CONTAINER_HOST_GATEWAY`), logs an explicit startup warning if `APP_SECRET_KEY` is missing, and keeps stored UI URLs clean. |
 | `db.py` | SQLite WAL persistence layer (`PRAGMA journal_mode=WAL`), idempotent schema migrations, English-default template & example signature seeding (`default_en` first), and CRUD helpers across all 10 tables (`app_meta`, `vacation_rules`, `templates`, `audit_log`, `signature_templates`, `signature_assignments`, `quarantine_tokens`, `quarantine_digested`, `user_sender_allowlist`, `mail_history_cache`, `mail_connectors`, `connector_seen_uids`, `imapsync_alert_state`). |
 | `backup_db.py` | Online atomic SQLite snapshot CLI (`python -m app.backend.backup_db /app/data/toolbox-backup.sqlite`) using `sqlite3.Connection.backup()` for Restic `module-dump-state`. |
 | `auth.py` | HMAC-SHA256 signed `HttpOnly` `SameSite=lax` portal session cookies (`ns8_toolbox_session`) with immediate server-side logout revocation, sliding-window per-IP failed login rate limiting (`429`), and constant-time `X-Internal-Token` verification. |
@@ -33,7 +34,7 @@ This directory contains the container definition (`app/Containerfile`), the Pyth
 | `signature_engine.py` | Dynamic AD/LDAP placeholder renderer (`{{givenName}}`, `{{sn}}`, `{{displayName}}`, `{{mail}}`, `{{telephoneNumber}}`, `{{mobile}}`, `{{title}}`, `{{department}}`, `{{company}}`) with conditional blocks (`{{#mobile}}...{{/mobile}}`), smart empty-line and HTML-element stripping (`<br>`, `<tr>`, `<li>`, `<p>`, `<div>`), HTML-to-Plaintext conversion, `group` > `domain` > `default` rule precedence, `append_once` / `first_only` / `always` reply-chain deduplication, `below_reply` / `bottom` placement, and attachment-safe multipart MIME rewriting. |
 | `milter_server.py` | Pure-Python `asyncio` binary Milter v2–v6 server (`MilterServer`) inspecting `{auth_authen}`: immediately returns `SMFIR_ACCEPT` on unauthenticated port 25 inbound mail and applies `SMFIR_CHGHEADER` + chunked `SMFIR_REPLBODY` + `SMFIR_CONTINUE` on authenticated outgoing mail prior to Rspamd DKIM signing (`127.0.0.1:11332`), failing open on unexpected errors. |
 | `email_templates.py` | Unified Carbon-inspired Plaintext + HTML system email builder (`quoted-printable` encoding with short `<200`-char source lines eliminating 998-byte `8bit` HTML tag splitting, RFC 5322 / RFC 3834 `Auto-Submitted` / `X-NS8-Mail-Toolbox` headers, `resolve_sender_domain` stripping internal `ad.`/`ldap.` realms, stacked card-row Quarantine Digests capped at 50 items with Cockpit-only safe fallback, and red-accented Connector & `ns8-imapsync` Failure Alerts). |
-| `quarantine_service.py` | Parallel `ThreadPoolExecutor` Dovecot IMAP Master-User `Junk` inspection using chunked batch `(UID BODY.PEEK[HEADER])` fetches, `SINCE` date filtering, recent-UID caps, 20s soft scan deadlines, 30s in-memory caching (`force_refresh`), disabled-mailbox skipping, self-digest loop filtering, daily Carbon HTML + Plaintext Spam Quarantine Digest delivery via direct `INBOX` IMAP `APPEND` (or SMTP fallback), scanner-safe two-step public token release, and per-user sender allowlist management. |
+| `quarantine_service.py` | Parallel `ThreadPoolExecutor` Dovecot IMAP Master-User `Junk` inspection using chunked batch `(UID BODY.PEEK[HEADER])` fetches, `SINCE` date filtering, recent-UID caps, 20s soft scan deadlines, 30s in-memory caching (`force_refresh`), disabled-mailbox skipping, self-digest loop filtering, daily Carbon HTML + Plaintext Spam Quarantine Digest delivery via direct `INBOX` IMAP `APPEND` (with `ns8-mail` SMTP submission and NS8 cluster Smarthost fallback supporting `none`, `starttls`, `tls`, optional `tls_verify`, and `login` auth), scanner-safe two-step public token release, and per-user sender allowlist management. |
 | `tracking_service.py` | Rspamd Controller `/history` client supporting local `:11334` (`Password` header) and NS8 Traefik `https://<mail-host>/rspamd` routes (`rspamd_user` HTTP Basic Auth, `rspamd_tls_verify=False` self-signed TLS support, URL normalization, and split-DNS / hairpin-NAT host fallback), backed by a persistent deduplicated SQLite `mail_history_cache`. |
 | `connector_service.py` | External `imaps` / `imap` / `pop3s` / `pop3` mailbox poller with Fernet password encryption at rest (derived via SHA-256 from `APP_SECRET_KEY`), UID/UIDL deduplication, local SMTP delivery, `ns8-imapsync` bridge status reader (`imapsync_cache.json`), and unified 24-hour-cooldown English multipart HTML + Plaintext admin failure alert emails (delivered directly to local admins' `INBOX` via Master-User IMAP `APPEND` or SMTP fallback) for both native connectors and coupled `ns8-imapsync` tasks. |
 | `models.py` | Pydantic v2 request and response validation schemas for all Portal, Public Quarantine, and Internal Cockpit endpoints. |
@@ -104,7 +105,7 @@ This directory contains the container definition (`app/Containerfile`), the Pyth
 From the repository root:
 
 ```bash
-pip install -r app/backend/requirements.txt
+pip install -r app/backend/requirements-dev.txt
 pytest app/backend/tests -v
 ```
 

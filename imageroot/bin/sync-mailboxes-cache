@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
 
+#
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
 """Synchronize mailbox status/aliases/forwards from ns8-mail and ns8-imapsync bridge state into ./config/."""
 
 from __future__ import annotations

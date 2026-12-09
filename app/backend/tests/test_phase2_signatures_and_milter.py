@@ -1,3 +1,5 @@
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Phase 2 tests: extended settings, AD signature placeholder engine, and binary Milter E2E."""
 
 from __future__ import annotations

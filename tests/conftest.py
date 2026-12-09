@@ -1,3 +1,8 @@
+#
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
 """Pytest configuration for the ns8-mail-toolbox QA & architecture audit suite."""
 
 from pathlib import Path

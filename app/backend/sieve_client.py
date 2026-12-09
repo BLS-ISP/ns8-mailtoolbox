@@ -1,3 +1,5 @@
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
 """RFC 5804 ManageSieve client with Dovecot 2.4 Master-User SASL PLAIN authentication."""
 
 from __future__ import annotations

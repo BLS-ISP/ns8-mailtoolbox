@@ -1,6 +1,11 @@
 #!/bin/bash
 
 #
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
 # Enable and restart NS8 Mail Toolbox systemd user services, then push updated
 # ./config/toolbox_settings.json to the running backend once /api/health is ready.
 #

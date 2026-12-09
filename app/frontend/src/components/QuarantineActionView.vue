@@ -1,3 +1,8 @@
+<!--
+  Copyright (C) 2026 BLS-ISP
+
+  SPDX-License-Identifier: GPL-3.0-or-later
+-->
 <template>
   <section class="quarantine-wrapper">
     <div class="quarantine-card panel-card">

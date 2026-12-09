@@ -1,3 +1,8 @@
+#
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
 [Unit]
 Description=Periodic NS8 Mail Toolbox Mailbox & Connector Cache Sync (every 60 minutes)
 

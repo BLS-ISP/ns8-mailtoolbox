@@ -1,3 +1,8 @@
+#
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
 """End-to-End QA Smoke Suite for `ns8-mail-toolbox`.
 
 Verifies the complete runtime stack:

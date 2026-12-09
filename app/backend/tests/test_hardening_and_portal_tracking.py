@@ -1,3 +1,5 @@
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Tests for rootless host-gateway translation, uninstall Sieve cleanup, and portal mail tracking."""
 
 from __future__ import annotations

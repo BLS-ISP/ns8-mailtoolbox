@@ -1,3 +1,9 @@
+/*
+ * Copyright (C) 2026 BLS-ISP
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
 export class ApiError extends Error {
   constructor(message, status, detail = null, data = null) {
     super(message)

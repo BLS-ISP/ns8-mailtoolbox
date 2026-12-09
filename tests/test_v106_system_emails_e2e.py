@@ -1,3 +1,8 @@
+#
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
 """Wire-Protocol End-to-End Tests for v1.0.6 Outgoing System Emails Overhaul.
 
 Covers:

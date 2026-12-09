@@ -1,3 +1,7 @@
+<!--
+  Copyright (C) 2026 BLS-ISP
+  SPDX-License-Identifier: GPL-3.0-or-later
+-->
 <template>
   <div id="ns8-app">
     <cv-content id="main-content" class="app-content">
@@ -18,6 +22,7 @@ import {
   UtilService,
 } from "@nethserver/ns8-ui-lib";
 import to from "await-to-js";
+import { bundledMessages, loadLanguage } from "./i18n";
 
 const COCKPIT_LANG_STORAGE_KEY = "ns8_mail_toolbox_cockpit_lang";
 
@@ -34,7 +39,7 @@ export default {
   watch: {
     // Follow runtime language switches triggered by the user in NS8 Cockpit
     // during the session, without overriding the English default on mount.
-    coreLocale(newLang, oldLang) {
+    async coreLocale(newLang, oldLang) {
       if (!oldLang || !newLang || newLang === oldLang) {
         return;
       }
@@ -42,16 +47,26 @@ export default {
         const explicitChoice = window.localStorage.getItem(
           COCKPIT_LANG_STORAGE_KEY
         );
-        if (explicitChoice === "en" || explicitChoice === "de") {
+        if (explicitChoice && /^[a-z]{2}$/.test(explicitChoice)) {
           return;
         }
       } catch (e) {
         // ignore storage access errors
       }
       const normalized = String(newLang).substring(0, 2).toLowerCase();
-      if (normalized === "en" || normalized === "de") {
-        this.$i18n.locale = normalized;
+      if (!/^[a-z]{2}$/.test(normalized)) {
+        return;
       }
+      if (bundledMessages[normalized]) {
+        this.$i18n.locale = normalized;
+        return;
+      }
+      const loaded = await loadLanguage(normalized);
+      const targetLocale = (loaded && loaded.locale) || "en";
+      if (loaded && loaded.default) {
+        this.$i18n.setLocaleMessage(targetLocale, loaded.default);
+      }
+      this.$i18n.locale = targetLocale;
     },
   },
   created() {

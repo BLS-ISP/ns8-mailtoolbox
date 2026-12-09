@@ -1,0 +1,38 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    ":automergePatch"
+  ],
+  "branchPrefix": "renovate-",
+  "branchNameStrict": true,
+  "rebaseWhen": "automerging",
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "ignoreDeps": ["vue"]
+  },
+  "packageRules": [
+    {
+      "description": "Avoid major npm upgrades that would break NS8 Cockpit Vue 2.7 / Carbon or Vue CLI compatibility",
+      "matchDatasources": ["npm"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "Keep @vue/cli monorepo packages pinned to NS8 kickstart baseline",
+      "matchPackagePatterns": ["^@vue/cli-", "^@vue/cli$"],
+      "enabled": false
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "fileMatch": ["(^|/)build-images?\\.sh$"],
+      "matchStrings": [
+        "docker\\.io\\/(?:library\\/)?(?<depName>[-0-9a-z_\\/.]+):(?<currentValue>[-0-9a-zA-Z_.]+)(@(?<currentDigest>sha256:[0-9a-f]+))?",
+        "(?<depName>(?:ghcr|quay)\\.io\\/[-0-9a-z_\\/.]+):(?<currentValue>[-0-9a-zA-Z_.]+)(@(?<currentDigest>sha256:[0-9a-f]+))?"
+      ],
+      "datasourceTemplate": "docker"
+    }
+  ]
+}

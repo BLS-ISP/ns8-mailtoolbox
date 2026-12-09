@@ -1,3 +1,8 @@
+#
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
 """Real localhost TCP/HTTP protocol servers & Milter binary client for Phase 2 & 3 E2E tests.
 
 Includes:
@@ -377,6 +382,7 @@ class MockSmtpSubmissionServer:
     def __init__(self) -> None:
         self.lock = threading.Lock()
         self.messages: list[RecordedSmtpMail] = []
+        self.auth_commands: list[str] = []
         self._server: _ThreadedTCPServer | None = None
         self.host = "127.0.0.1"
         self.port = 0
@@ -384,6 +390,7 @@ class MockSmtpSubmissionServer:
     def clear(self) -> None:
         with self.lock:
             self.messages.clear()
+            self.auth_commands.clear()
 
     def get_messages(self) -> list[RecordedSmtpMail]:
         with self.lock:
@@ -415,6 +422,8 @@ class MockSmtpSubmissionServer:
                         self._send("250-8BITMIME")
                         self._send("250 AUTH PLAIN LOGIN")
                     elif upper.startswith("AUTH"):
+                        with outer.lock:
+                            outer.auth_commands.append(line)
                         self._send("235 2.7.0 Authentication successful")
                     elif upper.startswith("MAIL FROM:"):
                         m = re.search(r"<([^>]*)>", line)

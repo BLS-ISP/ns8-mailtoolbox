@@ -2,13 +2,13 @@ name: Publish NS8 Software Center Repository
 
 on:
   push:
-    tags: ["v*"]
+    tags: ["[0-9]*", "v*"]
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version tag (e.g. 1.0.0)"
+        description: "Release version tag (e.g. 1.0.8)"
         required: false
-        default: "1.0.0"
+        default: "1.0.8"
 
 permissions:
   contents: read
@@ -35,6 +35,7 @@ jobs:
       - name: Build NS8 Software Center repository tree
         env:
           GH_OWNER: ${{ github.repository_owner }}
+          REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
           INPUT_VERSION: ${{ inputs.version }}
         run: |
@@ -45,8 +46,12 @@ jobs:
           import shutil
 
           owner = os.environ.get("GH_OWNER", "bls-isp").lower()
+          ref_type = os.environ.get("REF_TYPE", "")
           ref_name = os.environ.get("REF_NAME", "")
-          raw_ver = ref_name.lstrip("v") if ref_name.startswith("v") else (os.environ.get("INPUT_VERSION") or "1.0.0")
+          if ref_type == "tag" and ref_name:
+              raw_ver = ref_name.lstrip("v")
+          else:
+              raw_ver = (os.environ.get("INPUT_VERSION") or "1.0.8").lstrip("v")
 
           out_dir = pathlib.Path("ns8-repo")
           pkg_dir = out_dir / "mail-toolbox"
@@ -54,33 +59,45 @@ jobs:
 
           meta_src = pathlib.Path("ui/public/metadata.json")
           metadata = json.loads(meta_src.read_text(encoding="utf-8"))
-          metadata["source"] = f"ghcr.io/{owner}/mail-toolbox"
+          metadata["source"] = metadata.get("source") or f"ghcr.io/{owner}/mail-toolbox"
 
           (pkg_dir / "metadata.json").write_text(
               json.dumps(metadata, indent=2, ensure_ascii=False) + "\n",
               encoding="utf-8",
           )
 
+          logo_rel = None
           logo_src = pathlib.Path("ui/src/assets/module_default_logo.png")
           if logo_src.is_file():
               shutil.copy2(logo_src, pkg_dir / "logo.png")
+              logo_rel = "logo.png"
+
+          screenshots_rel = []
+          screenshots_src = pathlib.Path("screenshots")
+          if screenshots_src.is_dir():
+              screenshots_dst = pkg_dir / "screenshots"
+              screenshots_dst.mkdir(parents=True, exist_ok=True)
+              for png in sorted(screenshots_src.glob("*.png")):
+                  shutil.copy2(png, screenshots_dst / png.name)
+                  screenshots_rel.append(f"screenshots/{png.name}")
 
           package_entry = {
               "id": "mail-toolbox",
               "name": metadata.get("name", "Mail Toolbox"),
+              "upstream_name": metadata.get("upstream_name", "NS8 Mail Toolbox"),
               "description": metadata.get("description", {}),
-              "categories": metadata.get("categories", ["collaboration"]),
+              "categories": metadata.get("categories", ["collaboration", "office"]),
               "authors": metadata.get("authors", []),
               "docs": metadata.get("docs", {}),
               "source": metadata["source"],
-              "logo": "mail-toolbox/logo.png",
-              "screenshots": [],
+              "logo": logo_rel,
+              "screenshots": screenshots_rel,
               "versions": [
                   {
                       "tag": raw_ver,
                       "testing": "-" in raw_ver,
                       "labels": {
-                          "org.nethserver.authorizations": "traefik@node:routeadm mail@any:mailadm cluster:accountconsumer",
+                          "org.nethserver.authorizations": "traefik@node:routeadm mail@any:mailadm cluster:accountconsumer imapsync@any:reader",
                           "org.nethserver.tcp-ports-demand": "2",
                           "org.nethserver.rootfull": "0",
                           "org.nethserver.min-core": "3.20.1",
@@ -111,7 +128,7 @@ jobs:
   deploy-pages:
     name: Publish to GitHub Pages (NS8 Software Repository)
     needs: build-ns8-repo
-    if: vars.ENABLE_GH_PAGES == 'true' && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch')
+    if: vars.ENABLE_GH_PAGES == 'true' && (github.ref_type == 'tag' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     environment:
       name: github-pages

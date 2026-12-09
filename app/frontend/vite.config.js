@@ -1,3 +1,9 @@
+/*
+ * Copyright (C) 2026 BLS-ISP
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 

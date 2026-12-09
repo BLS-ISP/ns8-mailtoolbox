@@ -1,12 +1,12 @@
 # NS8 Mail Toolbox — Cockpit Admin UI (`ui/`)
 
-This directory contains the NethServer 8 Cluster-Admin (Cockpit) frontend for **NS8 Mail Toolbox** (`ns8-mail-toolbox-ui`, `v1.0.7`). It runs as an embedded NS8 module application inside the NethServer 8 Cluster-Admin shell and communicates exclusively through the NS8 Cockpit WebSocket task API (`createModuleTaskForApp` and `createClusterTaskForApp`).
+This directory contains the NethServer 8 Cluster-Admin (Cockpit) frontend for **NS8 Mail Toolbox** (`ns8-mail-toolbox-ui`, `1.0.8`). It runs as an embedded NS8 module application inside the NethServer 8 Cluster-Admin shell and communicates exclusively through the NS8 Cockpit WebSocket task API (`createModuleTaskForApp` and `createClusterTaskForApp`).
 
 ## Technology Stack
 
 - **Framework**: Vue `2.7` + Vue Router `3.2` + Vuex `3.4` + Vue I18n `8.24`
 - **Design System**: `@nethserver/ns8-ui-lib` (`^2.0.0`), Carbon Design System (`@carbon/vue` `^2.40.0`, `carbon-components` `^10.41.0`, `@carbon/icons-vue` `^10.37.0`)
-- **Build Toolchain**: Vue CLI `4.5` (`NODE_OPTIONS=--openssl-legacy-provider`), ESLint + Prettier (`endOfLine: "lf"`), packaged via `ui/Containerfile` (`docker.io/library/node:20-bookworm` builder into `imageroot/ui/`)
+- **Build Toolchain**: Vue CLI `4.5` (`NODE_OPTIONS=--openssl-legacy-provider`), `productionSourceMap: false` + `url-loader` `options.limit = -1` in `vue.config.js` (lean `/ui` OCI layer while always emitting `/ui/img/module_default_logo.<hash>.png` for NS8's 9-dots App Drawer), ESLint + Prettier (`endOfLine: "lf"`), packaged via `ui/Containerfile` (`docker.io/library/node:20-bookworm` builder into `imageroot/ui/`)
 
 ---
 
@@ -15,22 +15,27 @@ This directory contains the NethServer 8 Cluster-Admin (Cockpit) frontend for **
 ```text
 ui/
 ├── Containerfile                       # Multi-stage Node 20 build stage outputting dist/
-├── package.json                        # Package manifest (version 1.0.7) & npm scripts
+├── package.json                        # Package manifest (version 1.0.8) & npm scripts
+├── vue.config.js                       # productionSourceMap: false + url-loader limit: -1
 ├── public/
-│   ├── metadata.json                   # NS8 Software Center metadata (EN & DE descriptions, links)
-│   ├── shortcuts.json                  # NS8 Cockpit keyboard/search navigation shortcuts
+│   ├── favicon.ico                     # Multi-size (16x16, 32x32, 48x48, 64x64) RGBA icon
+│   ├── metadata.json                   # NS8 Software Center metadata (EN & DE, categories, PRIVACY.md)
+│   ├── shortcuts.json                  # Localized EN/DE NS8 Global Search (Ctrl+Shift+F) shortcuts
 │   └── i18n/
 │       ├── en/translation.json         # English translation catalog (default & fallback)
 │       └── de/translation.json         # German translation catalog (100% key parity with en)
 └── src/
-    ├── App.vue                         # Root shell, Cockpit core bridge & runtime locale watcher
+    ├── App.vue                         # Root shell, Cockpit core bridge & Weblate-ready locale watcher
     ├── main.js                         # Vue 2 + Carbon + ns8-ui-lib + VueI18n bootstrap
-    ├── i18n/index.js                   # Static EN/DE catalog bundler & fallback loader
+    ├── assets/
+    │   └── module_default_logo.png     # 256x256 RGBA high-DPI icon synced with NethForge logo.png
+    ├── i18n/index.js                   # Static EN/DE bundler + dynamic loadLanguage() for Weblate locales
     ├── router/index.js                 # Hash/query-bound routes (status, mailboxes, signatures, ...)
     ├── store/index.js                  # Vuex store (instanceName, instanceLabel, core, appName)
     ├── styles/                         # Carbon SCSS variables & shared utility classes
     ├── utils/
-    │   └── imapsyncBridge.js           # NS8 IMAP-Sync task normalization & cross-app navigation
+    │   ├── imapsyncBridge.js           # NS8 IMAP-Sync task normalization & cross-app navigation
+    │   └── templateRenderer.js         # Absence template placeholder & conditional block renderer
     ├── components/
     │   ├── AppSideMenu.vue             # Desktop side navigation wrapper
     │   ├── AppMobileSideMenu.vue       # Responsive mobile navigation wrapper
@@ -47,7 +52,7 @@ ui/
         ├── Connectors.vue              # Unified external POP3/IMAP connectors & NS8 IMAP-Sync bridge
         ├── Templates.vue               # Company absence templates editor + Audit Log viewer tabs
         ├── Settings.vue                # NS8 Mail coupling, Portal, Milter, Rspamd & Digest config
-        └── About.vue                   # Module version, authors, license & upstream links
+        └── About.vue                   # Module version, source package, authors & upstream links
 ```
 
 ---
@@ -63,7 +68,19 @@ ui/
 | `Connectors.vue` + `EditConnectorModal.vue` + `ImapsyncLogModal.vue` | `connectors` | `list-connectors`, `list-mailboxes`, `save-connector`, `delete-connector`, `test-connector`, `sync-connector-now`, cluster `list-installed-modules`, external `imapsync*/{list-tasks,start-task,stop-task,get-log}` | Unified management of native POP3/IMAP fetch connectors (with provider presets, encrypted credentials, and live connection testing) alongside bridged `ns8-imapsync` synchronization tasks in a single filterable table. |
 | `Templates.vue` | `templates` | `get-templates`, `set-templates`, `list-audit-log` | Two-tab view: **Company Templates** (manages bilingual out-of-office/sick-leave templates with clickable placeholder chips such as `{{displayName}}`, `{{endDate}}`, `{{deputyEmail}}`) and **Audit Log** (searchable chronological trail of Cockpit, Secretariat Portal, quarantine, and alert events). |
 | `Settings.vue` | `settings` | `get-configuration`, `discover-mail-instance`, `test-rspamd`, `configure-module` | Configures coupled `ns8-mail` instance, optional Traefik Secretariat/Quarantine Web Portal (`portal_enabled`, FQDN, Let's Encrypt, HTTP-to-HTTPS, AD/LDAP `allowed_groups` with built-in system group filter, `portal_tracking_enabled`), Before-DKIM Milter toggle, Rspamd Controller URL/Basic Auth/self-signed TLS verification + live connection test, daily Quarantine Digest schedule, and Connector/IMAP-Sync failure alert email. |
-| `About.vue` | `about` | `list-installed-modules` | Displays installed module version, categories, authors, documentation, issue tracker, source repository, and license metadata from `public/metadata.json`. |
+| `About.vue` | `about` | `list-installed-modules` | Displays `256x256` module icon, installed module version, categories (`collaboration`, `office`), documentation, issue tracker, source repository, OCI `source_package` (`ghcr.io/bls-isp/mail-toolbox`), and authors from `public/metadata.json`. |
+
+---
+
+## NS8 Global Search Shortcuts & App Icon Packaging (`1.0.8`)
+
+- **NS8 Global Search (`public/shortcuts.json`)**:
+  - Exposes localized (`en` / `de`) search entries, descriptions, and keyword tags for all eight module views (`?page=status`, `?page=mailboxes`, `?page=signatures`, `?page=mail-tracking`, `?page=connectors`, `?page=templates`, `?page=settings`, `?page=about`).
+  - Integrated automatically by NS8 Core's `list-shortcuts` action (`/apps/<instance>/?page=<route>`) so administrators can jump straight to any Mail Toolbox view via `Ctrl+Shift+F`.
+- **High-DPI App Icon & Lean Production Bundle**:
+  - `src/assets/module_default_logo.png` (`256x256` RGBA PNG) matches the official NethForge `logo.png` icon and is emitted into `/ui/img/module_default_logo.<hash>.png` (`url-loader` `options.limit = -1`), powering both `About.vue` and NS8's top-right 9-dots `AppDrawer.vue` (`list-installed-modules`).
+  - `public/favicon.ico` provides crisp `16x16`, `32x32`, `48x48`, and `64x64` RGBA frames derived from the `256x256` logo.
+  - `vue.config.js` sets `productionSourceMap: false` to omit `.js.map` files from `/ui/js/`, shrinking the root OCI image by ~7 MB.
 
 ---
 
@@ -82,7 +99,7 @@ When `ns8-imapsync` is installed in the NethServer 8 cluster, `Connectors.vue` a
 
 ---
 
-## Cache-First `force_refresh` & Silent Task Discipline (`v1.0.5`)
+## Cache-First `force_refresh` & Silent Task Discipline (`v1.0.5+`)
 
 To keep the NethServer 8 Cluster-Admin UI responsive and completely free of background toast notifications:
 
@@ -102,13 +119,13 @@ To keep the NethServer 8 Cluster-Admin UI responsive and completely free of back
 
 ---
 
-## Internationalization (`EN | DE`)
+## Internationalization (`EN | DE` & Weblate-Ready Dynamic Locales)
 
-- **English Default & Fallback**: `src/main.js` initializes `VueI18n` with `locale: "en"` (unless overridden in `localStorage`) and `fallbackLocale: "en"`, without reading `navigator.language` on startup.
-- **Bundled Catalogs with 100% Key Parity**: `src/i18n/index.js` bundles both `public/i18n/en/translation.json` and `public/i18n/de/translation.json` (including all mandatory NS8 keys under `action.*`, `task.cannot_create_task`, and `error.*`). Automated tests in `tests/verify_ns8_rules.py` enforce 100% EN/DE key parity and verify every `$t(...)` / `$tc(...)` key referenced in `src/**`.
-- **Side-Menu Language Switcher & Cockpit Sync**:
+- **English Default & Fallback**: `src/main.js` initializes `VueI18n` with `locale: "en"` (unless an explicit locale is stored in `localStorage`) and `fallbackLocale: "en"`, without reading `navigator.language` on startup.
+- **Bundled Catalogs with 100% Key Parity**: `src/i18n/index.js` statically bundles `public/i18n/en/translation.json` and `public/i18n/de/translation.json` (including all mandatory NS8 keys under `action.*`, `task.cannot_create_task`, and `error.*`). Automated tests in `tests/verify_ns8_rules.py` enforce 100% EN/DE key parity and verify every `$t(...)` / `$tc(...)` key referenced in `src/**`.
+- **Side-Menu Language Switcher & Weblate-Ready Cockpit Sync**:
   - `src/components/AppSideMenuContent.vue` provides a compact `EN | DE` toggle persisted in `window.localStorage` under `ns8_mail_toolbox_cockpit_lang`.
-  - `src/App.vue` watches `core.$i18n.locale` during an active Cockpit session and follows runtime Cockpit language changes (`en` / `de`) when no explicit module override is stored in `localStorage`.
+  - `src/App.vue` watches `core.$i18n.locale` during an active Cockpit session: when no explicit module override is stored in `localStorage`, runtime Cockpit locale switches use `bundledMessages` for `en`/`de` and dynamically load any additional Weblate catalogs (`public/i18n/<lang>/translation.json`) via `loadLanguage()` from `src/i18n/index.js` (falling back gracefully to English if unavailable).
 
 ---
 
@@ -130,4 +147,4 @@ npm run lint
 npm run build
 ```
 
-All source and JSON files under `ui/` must use strict Unix `LF` (`\n`) line endings.
+All source and JSON files under `ui/` carry `SPDX-License-Identifier: GPL-3.0-or-later` headers (for `.vue`, `.js`, `.scss`, and shell/container scripts) and must use strict Unix `LF` (`\n`) line endings.

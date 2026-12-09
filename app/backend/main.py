@@ -1,3 +1,5 @@
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
 """FastAPI application entrypoint for NS8 Mail Toolbox (Port 8080 + Milter Port 8090)."""
 
 from __future__ import annotations

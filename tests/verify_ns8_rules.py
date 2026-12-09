@@ -1,3 +1,8 @@
+#
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
 """Static NS8 Architecture, UI Pitfall, Line-Ending, and Cross-Component Contract Audit (Phases 1–3).
 
 Runnable via:
@@ -711,7 +716,7 @@ def test_zero_crlf_line_endings():
 
 
 def test_app_containerfile():
-    """Verify `app/Containerfile` uses Python 3.12, initializes `/app/__init__.py`, exposes 8080 & 8090, and runs uvicorn."""
+    """Verify `app/Containerfile` uses Python 3.12, `HEALTHCHECK`, `/app/__init__.py`, ports 8080/8090, and clean prod/dev requirements."""
     assert APP_CONTAINERFILE.is_file(), "Missing `app/Containerfile`"
     text = APP_CONTAINERFILE.read_text(encoding="utf-8")
     assert "python:3.12" in text, "app/Containerfile must use python:3.12 base image"
@@ -719,8 +724,27 @@ def test_app_containerfile():
     assert "8080" in text and "8090" in text, (
         "app/Containerfile must expose ports 8080 (web) and 8090 (Phase 2 milter)"
     )
+    assert "HEALTHCHECK" in text and "/api/health" in text, (
+        "app/Containerfile must define a `HEALTHCHECK` against `/api/health`"
+    )
     assert "uvicorn" in text and "app.backend.main:app" in text, (
         "app/Containerfile must run `uvicorn app.backend.main:app`"
+    )
+
+    prod_req = BACKEND_DIR / "requirements.txt"
+    dev_req = BACKEND_DIR / "requirements-dev.txt"
+    assert prod_req.is_file(), "Missing `app/backend/requirements.txt`"
+    assert dev_req.is_file(), "Missing `app/backend/requirements-dev.txt`"
+    prod_lines = [
+        ln.strip().lower()
+        for ln in prod_req.read_text(encoding="utf-8").splitlines()
+        if ln.strip() and not ln.strip().startswith("#")
+    ]
+    assert not any(ln.startswith("pytest") for ln in prod_lines), (
+        "`app/backend/requirements.txt` must NOT include `pytest` in the production container image"
+    )
+    assert "pytest" in dev_req.read_text(encoding="utf-8").lower(), (
+        "`app/backend/requirements-dev.txt` must include `pytest`"
     )
 
 
@@ -1469,20 +1493,127 @@ def test_contract_cockpit_ui_to_imageroot_actions_and_schemas():
     )
 
 
+def _read_png_ihdr(png_path: Path) -> tuple[int, int, int, int]:
+    """Return `(width, height, bit_depth, color_type)` for a valid PNG file."""
+    import struct
+
+    raw = png_path.read_bytes()
+    assert raw.startswith(b"\x89PNG\r\n\x1a\n"), f"{png_path.relative_to(ROOT_DIR)} is not a valid PNG file"
+    ihdr_len, chunk_type = struct.unpack(">I4s", raw[8:16])
+    assert chunk_type == b"IHDR" and ihdr_len >= 13, f"{png_path.relative_to(ROOT_DIR)} missing PNG IHDR chunk"
+    width, height, bit_depth, color_type = struct.unpack(">IIBB", raw[16:26])
+    return width, height, bit_depth, color_type
+
+
 def test_release_artifacts_license_and_ns8_repo_workflow():
-    """Verify root GPL-3.0 `LICENSE` and `.github/workflows/publish-ns8-repo.yml` release workflow."""
+    """Verify verbatim GPL-3.0 `LICENSE`, 256x256 icon, 1280x960 screenshots, sourceMap guard, Robot suites & CI workflows."""
     license_path = ROOT_DIR / "LICENSE"
     assert license_path.is_file(), "Missing root `LICENSE` file"
+    assert license_path.stat().st_size >= 30000, (
+        f"Root `LICENSE` must contain the full verbatim GNU GPL v3.0 text (>=30,000 bytes), got {license_path.stat().st_size} bytes"
+    )
     lic_text = license_path.read_text(encoding="utf-8")
-    assert "GNU GENERAL PUBLIC LICENSE" in lic_text and "Version 3" in lic_text, (
-        "Root `LICENSE` must contain the GNU General Public License v3.0 text"
+    assert (
+        "GNU GENERAL PUBLIC LICENSE" in lic_text
+        and "Version 3, 29 June 2007" in lic_text
+        and "END OF TERMS AND CONDITIONS" in lic_text
+    ), "Root `LICENSE` must contain the complete verbatim GNU General Public License v3.0 text"
+
+    # High-DPI 256x256 RGBA App Icon & multi-size Favicon
+    logo_path = UI_DIR / "src" / "assets" / "module_default_logo.png"
+    assert logo_path.is_file(), "Missing `ui/src/assets/module_default_logo.png`"
+    assert logo_path.stat().st_size >= 4000, (
+        f"`ui/src/assets/module_default_logo.png` appears to be a tiny placeholder ({logo_path.stat().st_size} bytes < 4000)"
+    )
+    lw, lh, lbd, lct = _read_png_ihdr(logo_path)
+    assert (lw, lh) == (256, 256) and lbd == 8 and lct == 6, (
+        f"`ui/src/assets/module_default_logo.png` must be 256x256 8-bit RGBA PNG, got {lw}x{lh} bit_depth={lbd} color_type={lct}"
     )
 
+    favicon_path = UI_DIR / "public" / "favicon.ico"
+    assert favicon_path.is_file(), "Missing `ui/public/favicon.ico`"
+    fav_bytes = favicon_path.read_bytes()
+    assert len(fav_bytes) >= 1000 and fav_bytes[:4] == b"\x00\x00\x01\x00", (
+        f"`ui/public/favicon.ico` must be a valid multi-size ICO (>=1,000 bytes), got {len(fav_bytes)} bytes"
+    )
+
+    # Software Center 1280x960 feature screenshots (`screenshots/*.png`)
+    screenshots_dir = ROOT_DIR / "screenshots"
+    assert screenshots_dir.is_dir(), "Missing root `screenshots/` directory"
+    screenshot_files = sorted(screenshots_dir.glob("*.png"))
+    assert len(screenshot_files) >= 4, (
+        f"Expected at least 4 Software Center PNG screenshots in `screenshots/`, found {len(screenshot_files)}"
+    )
+    for shot in screenshot_files:
+        sw, sh, _, _ = _read_png_ihdr(shot)
+        assert (sw, sh) == (1280, 960), (
+            f"`{shot.relative_to(ROOT_DIR)}` must be 1280x960 PNG, got {sw}x{sh}"
+        )
+
+    # Vue production source maps disabled (`productionSourceMap: false`) & 0 `.js.map` files in `ui/dist/js/`
+    vue_cfg_text = (UI_DIR / "vue.config.js").read_text(encoding="utf-8")
+    assert re.search(r"\bproductionSourceMap\s*:\s*false\b", vue_cfg_text), (
+        "`ui/vue.config.js` must set `productionSourceMap: false` to avoid bloating `/ui` OCI layer"
+    )
+    ui_dist_js = UI_DIR / "dist" / "js"
+    if ui_dist_js.is_dir():
+        map_files = [p.name for p in ui_dist_js.glob("*.js.map")]
+        assert not map_files, f"`ui/dist/js/` must contain 0 `.js.map` files, found: {map_files}"
+
+    # NS8 Global Search shortcuts (`ui/public/shortcuts.json`) & Renovate config (`renovate.json`)
+    shortcuts_path = UI_DIR / "public" / "shortcuts.json"
+    assert shortcuts_path.is_file(), "Missing `ui/public/shortcuts.json`"
+    shortcuts_data = json.loads(shortcuts_path.read_text(encoding="utf-8"))
+    assert isinstance(shortcuts_data, list) and len(shortcuts_data) >= 6, (
+        f"`ui/public/shortcuts.json` must define localized NS8 Global Search shortcuts, got {shortcuts_data!r}"
+    )
+    renovate_path = ROOT_DIR / "renovate.json"
+    assert renovate_path.is_file(), "Missing root `renovate.json`"
+    assert isinstance(json.loads(renovate_path.read_text(encoding="utf-8")), dict)
+
+    # Cluster Smarthost change event (`imageroot/events/smarthost-changed/10reload`)
+    smarthost_event = IMAGEROOT_DIR / "events" / "smarthost-changed" / "10reload"
+    assert smarthost_event.is_file(), "Missing `imageroot/events/smarthost-changed/10reload`"
+    assert "discover-services" in smarthost_event.read_text(encoding="utf-8"), (
+        "`imageroot/events/smarthost-changed/10reload` must invoke `discover-services`"
+    )
+
+    # Official NS8 Robot Framework live integration suites (`tests/*.robot`, no legacy `tests/pythonreq.txt`)
+    tests_dir = ROOT_DIR / "tests"
+    for expected_robot in (
+        "__init__.robot",
+        "10_install_mail.robot",
+        "20_mail_toolbox.robot",
+        "30_ui.robot",
+        "90_uninstall.robot",
+    ):
+        assert (tests_dir / expected_robot).is_file(), f"Missing `tests/{expected_robot}`"
+    assert not (tests_dir / "pythonreq.txt").exists(), (
+        "`tests/pythonreq.txt` must NOT exist (conflicts with `NethServer/ns8-github-actions/scripts/test-module.sh`)"
+    )
+
+    # Release workflows (`publish-ns8-repo.yml` & `build-images.yml`)
     repo_wf = ROOT_DIR / ".github" / "workflows" / "publish-ns8-repo.yml"
     assert repo_wf.is_file(), "Missing `.github/workflows/publish-ns8-repo.yml`"
     wf_text = repo_wf.read_text(encoding="utf-8")
     assert "repodata.json" in wf_text and "metadata.json" in wf_text, (
         "`.github/workflows/publish-ns8-repo.yml` must generate NS8 Software Center `repodata.json` + `metadata.json`"
+    )
+    assert '"logo.png"' in wf_text and "mail-toolbox/logo.png" not in wf_text, (
+        "`.github/workflows/publish-ns8-repo.yml` must set relative `'logo.png'` (never double-prefixed `'mail-toolbox/logo.png'`)"
+    )
+    assert "screenshots" in wf_text and "imapsync@any:reader" in wf_text, (
+        "`.github/workflows/publish-ns8-repo.yml` must package `screenshots/` and include `imapsync@any:reader`"
+    )
+
+    build_wf = ROOT_DIR / ".github" / "workflows" / "build-images.yml"
+    assert build_wf.is_file(), "Missing `.github/workflows/build-images.yml`"
+    build_wf_text = build_wf.read_text(encoding="utf-8")
+    assert "[0-9]*" in build_wf_text, (
+        "`.github/workflows/build-images.yml` must trigger on unprefixed SemVer tags (`'[0-9]*'`)"
+    )
+    assert "trivy-action" in build_wf_text and "cyclonedx" in build_wf_text, (
+        "`.github/workflows/build-images.yml` must run Aquasecurity Trivy CycloneDX SBOM generation"
     )
 
     destroy_script = ACTIONS_DIR / "destroy-module" / "20destroy"
@@ -1493,11 +1624,15 @@ def test_release_artifacts_license_and_ns8_repo_workflow():
 
 
 def test_github_release_alignment_and_english_readme():
-    """Verify all 7 English-only .md docs & relative links, CHANGELOG/package.json v1.0.7 alignment, BLS-ISP OCI metadata & CI workflows."""
-    # 1. Verify all 7 required repository Markdown documentation files exist, are 100% English-only, have valid relative links, and 0 CR bytes
+    """Verify all 11 English-only .md docs & links, CHANGELOG/package.json 1.0.8 alignment, SPDX headers, metadata & CI workflows."""
+    # 1. Verify all 11 required repository Markdown documentation files exist, are 100% English-only, have valid relative links, and 0 CR bytes
     expected_md_rel_paths = (
         "README.md",
         "CHANGELOG.md",
+        "PRIVACY.md",
+        "SECURITY.md",
+        "CONTRIBUTING.md",
+        "TESTING.md",
         "imageroot/README.md",
         "ui/README.md",
         "app/README.md",
@@ -1546,7 +1681,7 @@ def test_github_release_alignment_and_english_readme():
                 broken_links.append(f"{rel_md} -> `{rel_target}` (missing {resolved_target})")
 
     assert not german_doc_hits, (
-        "All 7 repository `.md` files MUST be 100% English-only:\n  - "
+        "All 11 repository `.md` files MUST be 100% English-only:\n  - "
         + "\n  - ".join(german_doc_hits)
     )
     assert not broken_links, (
@@ -1569,6 +1704,10 @@ def test_github_release_alignment_and_english_readme():
     )
     for subdoc_link in (
         "./CHANGELOG.md",
+        "./PRIVACY.md",
+        "./SECURITY.md",
+        "./CONTRIBUTING.md",
+        "./TESTING.md",
         "./imageroot/README.md",
         "./ui/README.md",
         "./app/README.md",
@@ -1576,22 +1715,26 @@ def test_github_release_alignment_and_english_readme():
         "./tests/README.md",
     ):
         assert subdoc_link in readme_text, (
-            f"Root `README.md` must link to component doc `{subdoc_link}`"
+            f"Root `README.md` must link to component/governance doc `{subdoc_link}`"
         )
 
     changelog_text = (ROOT_DIR / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert "## [1.0.8]" in changelog_text, "CHANGELOG.md missing section `## [1.0.8]`"
+    assert "https://github.com/BLS-ISP/ns8-mailtoolbox/releases/tag/1.0.8" in changelog_text, (
+        "CHANGELOG.md missing unprefixed NS8 release tag URL `.../releases/tag/1.0.8`"
+    )
     for rel_ver in ("1.0.7", "1.0.6", "1.0.5", "1.0.4", "1.0.3", "1.0.2", "1.0.1", "1.0.0"):
         assert f"## [{rel_ver}]" in changelog_text, (
             f"CHANGELOG.md missing section `## [{rel_ver}]`"
         )
         assert f"https://github.com/BLS-ISP/ns8-mailtoolbox/releases/tag/v{rel_ver}" in changelog_text, (
-            f"CHANGELOG.md missing release tag URL for `v{rel_ver}`"
+            f"CHANGELOG.md missing historical release tag URL for `v{rel_ver}`"
         )
 
     ui_pkg_ver = json.loads((UI_DIR / "package.json").read_text(encoding="utf-8")).get("version")
     portal_pkg_ver = json.loads((FRONTEND_DIR / "package.json").read_text(encoding="utf-8")).get("version")
-    assert ui_pkg_ver == "1.0.7", f"ui/package.json version expected '1.0.7', got {ui_pkg_ver!r}"
-    assert portal_pkg_ver == "1.0.7", f"app/frontend/package.json version expected '1.0.7', got {portal_pkg_ver!r}"
+    assert ui_pkg_ver == "1.0.8", f"ui/package.json version expected '1.0.8', got {ui_pkg_ver!r}"
+    assert portal_pkg_ver == "1.0.8", f"app/frontend/package.json version expected '1.0.8', got {portal_pkg_ver!r}"
 
     # 2. OCI & Software Center metadata alignment across app/Containerfile, build-images.sh & ui/public/metadata.json
     containerfile_text = APP_CONTAINERFILE.read_text(encoding="utf-8")
@@ -1619,6 +1762,9 @@ def test_github_release_alignment_and_english_readme():
     assert metadata.get("upstream_name") == "NS8 Mail Toolbox", (
         f"ui/public/metadata.json `upstream_name` mismatch: {metadata.get('upstream_name')!r}"
     )
+    assert metadata.get("categories") == ["collaboration", "office"], (
+        f"ui/public/metadata.json `categories` expected ['collaboration', 'office'], got {metadata.get('categories')!r}"
+    )
     docs = metadata.get("docs", {})
     assert docs.get("code_url") == "https://github.com/BLS-ISP/ns8-mailtoolbox", (
         f"ui/public/metadata.json `docs.code_url` mismatch: {docs.get('code_url')!r}"
@@ -1629,7 +1775,7 @@ def test_github_release_alignment_and_english_readme():
     assert docs.get("documentation_url") == "https://github.com/BLS-ISP/ns8-mailtoolbox#readme", (
         f"ui/public/metadata.json `docs.documentation_url` mismatch: {docs.get('documentation_url')!r}"
     )
-    assert docs.get("terms_url") == "https://github.com/BLS-ISP/ns8-mailtoolbox/blob/main/LICENSE", (
+    assert docs.get("terms_url") == "https://github.com/BLS-ISP/ns8-mailtoolbox/blob/main/PRIVACY.md", (
         f"ui/public/metadata.json `docs.terms_url` mismatch: {docs.get('terms_url')!r}"
     )
     assert docs.get("relnotes_url") == "https://github.com/BLS-ISP/ns8-mailtoolbox/releases", (
@@ -1671,15 +1817,12 @@ def test_github_release_alignment_and_english_readme():
             "`.gitignore` has bare `.env` without `!ui/.env`, which would ignore `ui/.env`!"
         )
 
-    # 5. Validate all .github/workflows/*.yml files
+    # 5. Validate all .github/workflows/*.yml files & SPDX headers across source files
     wf_dir = ROOT_DIR / ".github" / "workflows"
     wf_files = sorted(wf_dir.glob("*.yml"))
-    assert len(wf_files) >= 3, f"Expected >=3 workflow files in .github/workflows, got {wf_files}"
+    assert len(wf_files) >= 4, f"Expected >=4 workflow files in .github/workflows, got {wf_files}"
 
-    try:
-        import yaml  # type: ignore[import-not-found]
-    except ImportError:
-        yaml = None
+    import yaml  # type: ignore[import-not-found]
 
     for wf in wf_files:
         raw = wf.read_bytes()
@@ -1693,9 +1836,37 @@ def test_github_release_alignment_and_english_readme():
         assert re.search(r"^name\s*:", wtext, re.M), f"{wf.name} missing top-level `name:`"
         assert re.search(r"^on\s*:", wtext, re.M), f"{wf.name} missing top-level `on:`"
         assert re.search(r"^jobs\s*:", wtext, re.M), f"{wf.name} missing top-level `jobs:`"
-        if yaml is not None:
-            parsed_wf = yaml.safe_load(wtext)
-            assert isinstance(parsed_wf, dict) and "jobs" in parsed_wf
+        parsed_wf = yaml.safe_load(wtext)
+        assert isinstance(parsed_wf, dict) and "jobs" in parsed_wf
+
+    # 6. Verify `SPDX-License-Identifier: GPL-3.0-or-later` across all source/script/unit/test files
+    spdx_candidates: list[Path] = [BUILD_IMAGES_SH, APP_CONTAINERFILE]
+    spdx_candidates.extend(
+        p for p in _iter_files(IMAGEROOT_DIR) if p.suffix not in {".json", ".md"}
+    )
+    spdx_candidates.extend(p for p in _iter_files(BACKEND_DIR) if p.suffix == ".py")
+    spdx_candidates.extend(
+        p for p in _iter_files(FRONTEND_DIR / "src") if p.suffix in {".vue", ".js", ".css"}
+    )
+    spdx_candidates.extend(
+        p for p in _iter_files(UI_DIR / "src") if p.suffix in {".vue", ".js", ".scss"}
+    )
+    spdx_candidates.extend(
+        p
+        for p in _iter_files(ROOT_DIR / "tests")
+        if p.suffix in {".py", ".robot", ".resource"}
+    )
+
+    missing_spdx: list[str] = []
+    for spdx_path in spdx_candidates:
+        txt = spdx_path.read_text(encoding="utf-8", errors="replace")
+        if "SPDX-License-Identifier: GPL-3.0-or-later" not in txt:
+            missing_spdx.append(str(spdx_path.relative_to(ROOT_DIR)))
+
+    assert not missing_spdx, (
+        "Missing `SPDX-License-Identifier: GPL-3.0-or-later` header in source files:\n  - "
+        + "\n  - ".join(missing_spdx)
+    )
 
 
 def test_contract_imageroot_to_backend_internal_routes():

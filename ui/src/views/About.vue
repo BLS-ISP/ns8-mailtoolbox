@@ -1,3 +1,7 @@
+<!--
+  Copyright (C) 2026 BLS-ISP
+  SPDX-License-Identifier: GPL-3.0-or-later
+-->
 <template>
   <cv-grid fullWidth>
     <cv-row>
@@ -111,6 +115,14 @@
                 <cv-link :href="app.docs.code_url" target="_blank">
                   {{ app.docs.code_url }}
                 </cv-link>
+              </span>
+            </div>
+            <div class="key-value-setting">
+              <span class="label">{{
+                coreT("software_center.source_package", "about.source_package")
+              }}</span>
+              <span class="value">
+                {{ app.source }}
               </span>
             </div>
             <div class="key-value-setting">

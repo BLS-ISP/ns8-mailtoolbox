@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
 
+#
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
 """Discover installed NethServer 8 `ns8-imapsync` instances and normalize their sync tasks."""
 
 from __future__ import annotations

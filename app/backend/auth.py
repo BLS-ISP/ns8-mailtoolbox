@@ -1,3 +1,5 @@
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Portal session cookie signing, internal API token verification, and IP rate limiting."""
 
 from __future__ import annotations

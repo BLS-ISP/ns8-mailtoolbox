@@ -1,3 +1,5 @@
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Phase 3c External POP3/IMAP Connectors with Fernet Encryption & Admin Failure Alerts.
 
 Polls external ISP mailboxes (IMAPS, IMAP, POP3S, POP3), deduplicates by UID/UIDL in SQLite,

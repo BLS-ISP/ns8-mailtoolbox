@@ -35,6 +35,7 @@ imageroot/
 │   └── state-include.conf    # Restic cluster backup inclusion list
 ├── events/
 │   ├── mail-settings-changed/10reload  # Refreshes discovery & mailbox cache on ns8-mail changes
+│   ├── smarthost-changed/10reload      # Refreshes cluster SMTP smarthost fallback settings
 │   └── user-domain-changed/10reload    # Refreshes LDAP discovery & mailbox cache on domain/user changes
 ├── systemd/user/
 │   ├── mail-toolbox.service       # Rootless Podman supervision for mail-toolbox-app
@@ -51,6 +52,7 @@ imageroot/
 | `environment` | `0600` | Yes | Persistent NS8 module environment managed via `agent.set_env(...)` |
 | `discovery_mail.env` | `0600` | Re-generated | Discovered `MAIL_HOST`, `MAIL_IMAP_PORT`, `MAIL_SIEVE_PORT`, `MAIL_SUBMISSION_PORT`, `PODMAN_NETWORK_MODE` |
 | `discovery_ldap.env` | `0600` | Re-generated | Local `ldapproxy` bind settings (`LDAP_HOST`, `LDAP_PORT`, `LDAP_BASE`, `LDAP_SCHEMA`, etc.) |
+| `config/discovery_smarthost.env` | `0600` | Re-generated | Optional cluster SMTP Smarthost settings (`SMARTHOST_ENABLED`, `SMARTHOST_HOST`, `SMARTHOST_PORT`, etc.) |
 | `config/internal.token` | `0600` | Yes | 32-byte hex shared secret authenticating NS8 actions via `X-Internal-Token` |
 | `config/master.creds` | `0600` | Re-generated | Dovecot Master-User credentials (`vmail:<password>`) retrieved from `ns8-mail` |
 | `config/toolbox_settings.json` | `0600` | Yes | Extended settings including encrypted/secret Rspamd credentials |
@@ -75,7 +77,7 @@ imageroot/
 
 ## Helper Scripts (`bin/`)
 
-- **`discover-services`**: Connects to Redis (`use_replica=True`), resolves `imap`, `submission`, and `sieve` TCP providers for `MAIL_MODULE_UUID`, detects Podman 4 `slirp4netns` vs Podman 5 `pasta:--map-gw`, queries `Ldapproxy().get_domain(USER_DOMAIN)`, fetches `reveal-master-credentials` silently from `module/<mail_id>`, and writes `discovery_mail.env`, `discovery_ldap.env`, and `config/master.creds` atomically (`0600`).
+- **`discover-services`**: Connects to Redis (`use_replica=True`), resolves `imap`, `submission`, and `sieve` TCP providers for `MAIL_MODULE_UUID`, discovers optional cluster SMTP Smarthost settings (`agent.get_smarthost_settings(rdb)` -> `config/discovery_smarthost.env`), detects Podman 4 `slirp4netns` vs Podman 5 `pasta:--map-gw`, queries `Ldapproxy().get_domain(USER_DOMAIN)`, fetches `reveal-master-credentials` silently from `module/<mail_id>`, and writes `discovery_mail.env`, `discovery_ldap.env`, `discovery_smarthost.env`, and `config/master.creds` atomically (`0600`).
 - **`toolbox_discovery.py`**: Shared library providing `discover_available_mail_servers(...)`, `discover_mail_rspamd_url(...)`, `load_discovery_cache(...)` / `save_discovery_cache(...)` (`3600`s TTL), and `discover_domain_groups_and_schema(...)` (resolving Active Directory & OpenLDAP groups with member counts and built-in Windows AD system group classification via local `ldapproxy`, falling back to `list-acl-subjects` before initial domain bind).
 - **`toolbox_imapsync.py`**: Shared library discovering installed `imapsync*` modules from cluster Redis (`0` NS8 tasks for topology) and normalizing `list-tasks` `user_properties` on coupled instances (`only_coupled=True`).
 - **`sync-mailboxes-cache`**: Queries `list-user-mailboxes` and `list-addresses` on `module/<mail_id>` (plus coupled `ns8-imapsync` tasks unless `--skip-imapsync` is passed) and atomically writes `config/mailboxes_cache.json` and `config/imapsync_cache.json`. Supports `--min-age <seconds>` to exit `0` with **zero** NS8 sub-tasks when the cache is fresh.
@@ -95,6 +97,7 @@ imageroot/
 ## Events, Upgrades & Backup State
 
 - **`events/mail-settings-changed/10reload`**: Triggered by `ns8-mail` changes (such as new mailboxes, aliases, or Postfix forwards); re-runs `discover-services` and `sync-mailboxes-cache --skip-imapsync`, restarting `mail-toolbox.service` only if `discovery_mail.env` changed.
+- **`events/smarthost-changed/10reload`**: Triggered whenever the NS8 cluster SMTP Smarthost configuration changes; re-runs `discover-services` to refresh `config/discovery_smarthost.env` atomically (`0600`).
 - **`events/user-domain-changed/10reload`**: Triggered by LDAP/AD account provider updates; refreshes `discovery_ldap.env` and `mailboxes_cache.json`, restarting `mail-toolbox.service` if LDAP endpoint parameters changed.
 - **`update-module.d/20restart`**: Reloads user systemd units, refreshes `discover-services` and `sync-mailboxes-cache --min-age 300 --skip-imapsync`, reschedules `mail-toolbox-sync.timer`, and restarts `mail-toolbox.service` (including Cockpit-only deployments where `PORTAL_HOSTNAME` is empty).
 - **`etc/state-include.conf`**: Instructs NS8 Restic backups to include `state/environment`, `state/config/internal.token`, `state/config/toolbox_settings.json`, `state/data/toolbox.sqlite`, and `state/data/toolbox-backup.sqlite`.

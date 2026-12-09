@@ -1,3 +1,8 @@
+#
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
 """End-to-End Integration Tests for v1.0.4 NS8 IMAP-Sync (`ns8-imapsync`) Sync Bridge.
 
 Covers:

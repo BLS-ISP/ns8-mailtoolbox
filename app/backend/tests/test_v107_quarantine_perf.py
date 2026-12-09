@@ -1,3 +1,5 @@
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
 """v1.0.7 tests: Quarantine & Digest Timeout Fixes, Batch UID FETCH, Parallel Scan, Cache & Retry."""
 
 from __future__ import annotations

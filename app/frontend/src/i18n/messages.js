@@ -1,3 +1,9 @@
+/*
+ * Copyright (C) 2026 BLS-ISP
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
 import { ref, computed } from 'vue'
 
 const STORAGE_KEY = 'ns8_mail_toolbox_lang'

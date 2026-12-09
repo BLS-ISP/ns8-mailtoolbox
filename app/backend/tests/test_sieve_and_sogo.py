@@ -1,3 +1,5 @@
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Unit tests for Sieve script generation, injection sanitization, and SOGo script parsing."""
 
 from __future__ import annotations

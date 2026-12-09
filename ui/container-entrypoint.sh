@@ -1,5 +1,10 @@
 #!/bin/bash
 
+#
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
 set -e
 
 if [[ -z "$1" ]]; then

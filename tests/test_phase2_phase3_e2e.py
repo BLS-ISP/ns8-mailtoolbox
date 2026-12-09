@@ -1,3 +1,8 @@
+#
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
 """End-to-End Integration Suite for Phase 2 (Signatures & Milter) and Phase 3 (Quarantine, Tracking & Connectors).
 
 Exercises real wire protocols over localhost TCP/HTTP:

@@ -1,3 +1,5 @@
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Real TCP RFC 5804 ManageSieve mock server for integration & e2e testing.
 
 Implements Dovecot 2.4 Master-User SASL PLAIN authentication (`\x00user*vmail\x00pass`),

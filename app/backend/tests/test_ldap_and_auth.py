@@ -1,3 +1,5 @@
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Tests for LDAP (rfc2307) & Active Directory (ad) bind auth, group checks, and rate limiting."""
 
 from __future__ import annotations

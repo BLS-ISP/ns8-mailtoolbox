@@ -1,3 +1,5 @@
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Integration tests for TCP ManageSieve protocol, SOGo coexistence, and 5-min reconciler."""
 
 from __future__ import annotations

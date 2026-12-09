@@ -6,6 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [1.0.8] - 2026-12-09
+
+### Added
+- **High-DPI App Icons, Multi-Size Favicon & Software Center Gallery (`screenshots/`):**
+  - Synced the `256x256` RGBA Mail Toolbox icon into `ui/src/assets/module_default_logo.png`, generated a multi-resolution (`16x16`–`64x64`) `ui/public/favicon.ico`, and added 4 high-DPI `1280x960` Software Center feature screenshots (`screenshots/01..04.png`).
+- **NS8 Global Search, Source Package Metadata & Weblate Dynamic Locale Support:**
+  - Populated `ui/public/shortcuts.json` (`en`/`de`) for NS8 Global Search (`Ctrl+Shift+F`), added the `software_center.source_package` row in `ui/src/views/About.vue`, updated `ui/public/metadata.json` (`categories: ["collaboration", "office"]` and `terms_url` pointing to `PRIVACY.md`), and enabled dynamic `loadLanguage()` loading in `ui/src/App.vue` for future Weblate locales.
+- **Cluster SMTP Smarthost Discovery & Fallback (`smarthost-changed`):**
+  - Extended `imageroot/bin/discover-services` to discover cluster SMTP Smarthost settings via `agent.get_smarthost_settings(rdb)` (`config/discovery_smarthost.env`, `0600`), added `imageroot/events/smarthost-changed/10reload`, and added automatic cluster Smarthost fallback in `deliver_smtp_raw` when primary `ns8-mail` submission is unavailable.
+- **Certification Governance, CycloneDX SBOM, Trivy & Official NS8 QEMU Test Workflow:**
+  - Added [`PRIVACY.md`](./PRIVACY.md) (GDPR / self-hosted data processing terms), [`SECURITY.md`](./SECURITY.md), [`CONTRIBUTING.md`](./CONTRIBUTING.md), [`TESTING.md`](./TESTING.md), [`renovate.json`](./renovate.json), `app/backend/requirements-dev.txt`, Aquasecurity Trivy scanning + CycloneDX SBOM (`mail-toolbox-sbom.cdx.json`) generation & release attachment in `.github/workflows/build-images.yml`, and on-demand NS8 QEMU + Robot Framework live cluster testing in `.github/workflows/test-module.yml`.
+
+### Changed
+- Adopted standard NethServer 8 **unprefixed SemVer git tags (`1.0.8`)** matching `repodata.json` OCI tags so `NethServer/ns8-apps` resolves release timestamps (`released_at`) accurately (workflows continue accepting both `[0-9]*` and legacy `v*` tags).
+- Replaced the short license notice with the full verbatim **GNU General Public License v3.0** text in [`LICENSE`](./LICENSE) (`spdx_id: "GPL-3.0"`) and added `SPDX-License-Identifier: GPL-3.0-or-later` headers across `build-images.sh`, `imageroot/**`, `app/backend/**`, `app/Containerfile`, `app/frontend/src/**`, and `ui/src/**`.
+- Set `productionSourceMap: false` in `ui/vue.config.js` (shrinking the extracted `/ui` OCI layer by >75%), pinned `python:3.12-slim-bookworm` + `HEALTHCHECK` in `app/Containerfile`, and separated production vs test Python dependencies.
+
+### Fixed
+- Fixed the double-prefixed `"logo"` path (`"logo.png"`), dynamic `screenshots/*.png` indexing, and `imapsync@any:reader` label synchronization in `.github/workflows/publish-ns8-repo.yml`, ensuring crisp app icons across NS8 Installed Applications, the 9-dots App Launcher, `About.vue`, and Software Center repositories.
+
+---
+
 ## [1.0.7] - 2026-11-24
 
 ### Added
@@ -120,6 +142,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - **External POP3/IMAP Mail Connectors** with Fernet-encrypted credentials at rest, UID/UIDL deduplication, connection testing, manual sync, and failure alert emails.
   - Complete NS8 rootless lifecycle support: online SQLite Restic backups (`module-dump-state`), `restore-module`, `clone-module` (cluster node migration), `update-module.d/20restart`, cluster event handlers (`mail-settings-changed`, `user-domain-changed`), and clean Sieve restoration on `destroy-module`.
 
+[1.0.8]: https://github.com/BLS-ISP/ns8-mailtoolbox/releases/tag/1.0.8
 [1.0.7]: https://github.com/BLS-ISP/ns8-mailtoolbox/releases/tag/v1.0.7
 [1.0.6]: https://github.com/BLS-ISP/ns8-mailtoolbox/releases/tag/v1.0.6
 [1.0.5]: https://github.com/BLS-ISP/ns8-mailtoolbox/releases/tag/v1.0.5

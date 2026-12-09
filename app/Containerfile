@@ -1,4 +1,13 @@
-FROM docker.io/library/python:3.12-slim
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Note on rootless Podman UID mapping (`org.nethserver.rootfull=0`):
+# NS8 runs this container inside a rootless user namespace owned by the unprivileged
+# host module account (`mail-toolboxN`). Container UID 0 maps directly to that host
+# user (zero host root privileges), ensuring bind-mounted `./data` and `./config`
+# state directories remain read-writable across seamless `1.0.x` upgrades.
+
+FROM docker.io/library/python:3.12-slim-bookworm
 
 LABEL org.opencontainers.image.title="NS8 Mail Toolbox App" \
       org.opencontainers.image.description="FastAPI backend, Before-DKIM Milter, ManageSieve engine, and Secretariat Web Portal for NS8 Mail Toolbox" \
@@ -29,7 +38,10 @@ RUN rm -f /tmp/frontend-stage/Containerfile && \
     rm -rf /tmp/frontend-stage && \
     find /app/backend -type f -exec sed -i 's/\r$//' {} +
 
-# 8080: FastAPI Portal & Internal NS8 API | 8090: Reserved for Phase 2 Signature Milter
+# 8080: FastAPI Portal & Internal NS8 API | 8090: Before-DKIM Signature Milter
 EXPOSE 8080 8090
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+    CMD python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/health', timeout=3)"
 
 CMD ["uvicorn", "app.backend.main:app", "--host", "0.0.0.0", "--port", "8080"]

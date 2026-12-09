@@ -1,6 +1,11 @@
 #!/bin/bash
 
 #
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
 # Create a consistent online SQLite backup snapshot (`data/toolbox-backup.sqlite`)
 # prior to Restic cluster backup (`imageroot/etc/state-include.conf`).
 #

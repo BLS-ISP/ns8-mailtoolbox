@@ -1,3 +1,5 @@
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Pydantic request and response schemas for NS8 Mail Toolbox HTTP API (Phases 1–3)."""
 
 from __future__ import annotations

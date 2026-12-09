@@ -1,3 +1,5 @@
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Shared pytest fixtures for NS8 Mail Toolbox backend tests."""
 
 from __future__ import annotations

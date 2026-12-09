@@ -1,3 +1,5 @@
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Core business service orchestrating LDAP, mailboxes_cache.json, ManageSieve, and SQLite."""
 
 from __future__ import annotations

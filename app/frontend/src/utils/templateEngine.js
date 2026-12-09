@@ -1,3 +1,9 @@
+/*
+ * Copyright (C) 2026 BLS-ISP
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
 const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/
 
 export function formatDateForLocale(isoDate, lang = 'en') {

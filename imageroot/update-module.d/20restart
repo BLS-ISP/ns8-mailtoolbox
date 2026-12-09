@@ -1,6 +1,11 @@
 #!/bin/bash
 
 #
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
 # Restart NS8 Mail Toolbox services after module update so newly pulled
 # runtime images (from org.nethserver.images) and updated timer schedules
 # take effect cleanly, including Cockpit-only installations.

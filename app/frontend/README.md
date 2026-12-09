@@ -1,6 +1,6 @@
 # NS8 Mail Toolbox — Secretariat & Quarantine Web Portal (`app/frontend`)
 
-Standalone **Vue 3 + Vite** single-page web application (`ns8-mail-toolbox-portal` `v1.0.5`) bundled into `app/frontend/dist` and served by the `mail-toolbox-app` FastAPI runtime behind NethServer 8 Traefik (`https://<portal_hostname>`).
+Standalone **Vue 3 + Vite** single-page web application (`ns8-mail-toolbox-portal` `1.0.8`) bundled into `app/frontend/dist` and served by the `mail-toolbox-app` FastAPI runtime behind NethServer 8 Traefik (`https://<portal_hostname>`).
 
 It provides two dedicated entry flows without requiring NS8 Cluster-Admin or Cockpit access:
 
@@ -14,7 +14,7 @@ It provides two dedicated entry flows without requiring NS8 Cluster-Admin or Coc
 ```text
 app/frontend/
 ├── index.html                           # SPA HTML shell (<html lang="en">, English default title)
-├── package.json                         # Vue 3.5 + Vite 6 scripts & metadata (v1.0.5)
+├── package.json                         # Vue 3.5 + Vite 6 scripts & metadata (1.0.8)
 ├── package-lock.json                    # Deterministic npm lockfile
 ├── vite.config.js                       # Relative base ('./'), dist output, /api -> 127.0.0.1:8080 dev proxy
 ├── public/

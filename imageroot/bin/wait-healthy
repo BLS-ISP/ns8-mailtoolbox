@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
 
+#
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
 """Wait for mail-toolbox-app /api/health readiness and dump Podman container logs on failure."""
 
 from __future__ import annotations

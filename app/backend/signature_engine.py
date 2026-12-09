@@ -1,3 +1,5 @@
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Phase 2 corporate email signature template renderer, selector, and MIME rewriter.
 
 Supports dynamic AD/LDAP placeholders, conditional blocks (`{{#mobile}}...{{/mobile}}`),

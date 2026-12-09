@@ -1,3 +1,5 @@
+# Copyright (C) 2026 BLS-ISP
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Dynamic configuration loader for NS8 Mail Toolbox.
 
 Reads environment variables and runtime discovery/settings files from CONFIG_DIR and DATA_DIR
@@ -19,6 +21,7 @@ logger = logging.getLogger(__name__)
 
 # Fallback ephemeral key used only when APP_SECRET_KEY is not set in environment.
 _EPHEMERAL_SECRET_KEY = secrets.token_hex(32)
+_warned_ephemeral_secret = False
 
 
 def parse_env_file(path: Path) -> dict[str, str]:
@@ -144,6 +147,31 @@ class LdapSettings:
 
 
 @dataclass
+class SmarthostSettings:
+    enabled: bool = False
+    host: str = ""
+    port: int = 587
+    username: str = ""
+    password: str = ""
+    encrypt_smtp: str = "none"
+    tls_verify: bool = True
+    timeout: float = 10.0
+
+
+def _normalize_smarthost_encrypt_mode(raw: Any, port: int = 587) -> str:
+    val = str(raw or "").strip().lower()
+    if not val or val in ("none", "plain", "0", "false", "no", "off"):
+        return "none"
+    if val in ("tls", "ssl", "smtps"):
+        return "tls"
+    if val == "starttls":
+        return "starttls"
+    if val in ("1", "true", "yes", "on"):
+        return "tls" if int(port) == 465 else "starttls"
+    return "none"
+
+
+@dataclass
 class ToolboxRuntimeSettings:
     milter_enabled: bool = True
     milter_listen_port: int = 8090
@@ -179,6 +207,7 @@ class AppSettings:
     login_rate_limit_window_seconds: int = 60
     mail: MailSettings = field(default_factory=MailSettings)
     ldap: LdapSettings = field(default_factory=LdapSettings)
+    smarthost: SmarthostSettings = field(default_factory=SmarthostSettings)
     runtime: ToolboxRuntimeSettings = field(default_factory=ToolboxRuntimeSettings)
 
     @property
@@ -413,12 +442,15 @@ def format_public_runtime_settings(rt: ToolboxRuntimeSettings | None = None) -> 
 
 
 def get_settings() -> AppSettings:
-    """Load current application, mail, LDAP, and runtime settings from disk and environment."""
+    """Load current application, mail, LDAP, smarthost, and runtime settings from disk and env."""
+    global _warned_ephemeral_secret
+
     data_dir = Path(os.environ.get("DATA_DIR", "/app/data"))
     config_dir = Path(os.environ.get("CONFIG_DIR", "/app/config"))
 
     mail_env = parse_env_file(config_dir / "discovery_mail.env")
     ldap_env = parse_env_file(config_dir / "discovery_ldap.env")
+    smarthost_env = parse_env_file(config_dir / "discovery_smarthost.env")
 
     def mget(key: str, default: str = "") -> str:
         if key in mail_env and mail_env[key] != "":
@@ -428,6 +460,11 @@ def get_settings() -> AppSettings:
     def lget(key: str, default: str = "") -> str:
         if key in ldap_env and ldap_env[key] != "":
             return ldap_env[key]
+        return os.environ.get(key, default)
+
+    def sget(key: str, default: str = "") -> str:
+        if key in smarthost_env and smarthost_env[key] != "":
+            return smarthost_env[key]
         return os.environ.get(key, default)
 
     master_user = os.environ.get("DOVECOT_MASTER_USER", "vmail")
@@ -456,7 +493,17 @@ def get_settings() -> AppSettings:
         except OSError as exc:
             logger.warning("Failed reading internal.token: %s", exc)
 
-    secret_key = os.environ.get("APP_SECRET_KEY", "").strip() or _EPHEMERAL_SECRET_KEY
+    raw_secret_key = os.environ.get("APP_SECRET_KEY", "").strip()
+    if raw_secret_key:
+        secret_key = raw_secret_key
+    else:
+        secret_key = _EPHEMERAL_SECRET_KEY
+        if not _warned_ephemeral_secret:
+            _warned_ephemeral_secret = True
+            logger.warning(
+                "APP_SECRET_KEY is not set; falling back to an ephemeral in-memory secret key "
+                "(sessions and encrypted connector passwords will not persist across restarts)"
+            )
     allowed_groups = parse_allowed_groups(os.environ.get("ALLOWED_GROUPS", ""))
     portal_hostname = os.environ.get("PORTAL_HOSTNAME", "").strip()
     portal_enabled = _parse_bool(os.environ.get("PORTAL_ENABLED"), bool(portal_hostname))
@@ -491,6 +538,21 @@ def get_settings() -> AppSettings:
         timeout=float(_parse_int(os.environ.get("LDAP_TIMEOUT_SECONDS"), 10)),
     )
 
+    sh_host = translate_loopback_host(sget("SMARTHOST_HOST", ""))
+    sh_port = _parse_int(sget("SMARTHOST_PORT"), 587)
+    sh_enabled = _parse_bool(sget("SMARTHOST_ENABLED"), False) and bool(sh_host)
+    sh_tls_raw = sget("SMARTHOST_TLSVERIFY", "") or sget("SMARTHOST_TLS_VERIFY", "")
+    smarthost_settings = SmarthostSettings(
+        enabled=sh_enabled,
+        host=sh_host,
+        port=sh_port,
+        username=sget("SMARTHOST_USERNAME", "").strip(),
+        password=sget("SMARTHOST_PASSWORD", ""),
+        encrypt_smtp=_normalize_smarthost_encrypt_mode(sget("SMARTHOST_ENCRYPT_SMTP", "none"), sh_port),
+        tls_verify=_parse_bool(sh_tls_raw, True),
+        timeout=float(_parse_int(os.environ.get("SMARTHOST_TIMEOUT_SECONDS"), 10)),
+    )
+
     return AppSettings(
         data_dir=data_dir,
         config_dir=config_dir,
@@ -508,6 +570,7 @@ def get_settings() -> AppSettings:
         ),
         mail=mail_settings,
         ldap=ldap_settings,
+        smarthost=smarthost_settings,
         runtime=load_runtime_settings(config_dir),
     )
 
